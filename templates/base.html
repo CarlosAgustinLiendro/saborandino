@@ -141,12 +141,14 @@
             </div>
           </li>
 
-          {% if user.is_superuser %}
+          {% if user.is_superuser or user.es_responsable_compras %}
           <li>
             <a class="nav-link {% if request.resolver_match.url_name == 'solicitudes' %}activo{% endif %}" href="{% url 'cuentas:solicitudes' %}">
               Solicitudes
             </a>
           </li>
+          {% endif %}
+          {% if user.is_superuser %}
           <li>
             <a class="nav-link" href="{% url 'admin:index' %}">
               Admin

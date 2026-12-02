@@ -76,6 +76,19 @@ class CuentasTests(TestCase):
         self.assertFalse(self.usuario.is_active)
         self.assertEqual(LogEntry.objects.count(), 1)
 
+    def test_responsable_de_compras_da_de_alta_acopiadores(self):
+        """Q5: el Responsable de Compras y Acopio da de alta las cuentas de acopiador."""
+        compras = Usuario.objects.create_user(
+            "compras", "compras@example.test", "Temporal-segura-298!",
+            is_active=True, estado="aprobado", rol="responsable_compras",
+        )
+        self.client.force_login(compras)
+        self.assertEqual(self.client.get(reverse("cuentas:solicitudes")).status_code, 200)
+        self.client.post(reverse("cuentas:resolver", args=[self.usuario.pk]), {"accion": "aprobar"})
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.is_active)
+        self.assertEqual(self.usuario.rol, "acopiador")
+
     def test_operador_no_puede_aprobar_ni_ver_solicitudes(self):
         self.usuario.estado = "aprobado"
         self.usuario.is_active = True

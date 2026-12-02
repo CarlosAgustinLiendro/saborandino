@@ -31,6 +31,7 @@ class Usuario(AbstractUser):
 
     ROL_CHOICES = [
         ("socio_gerente", "Socio Gerente"),
+        ("responsable_compras", "Responsable de Compras y Acopio"),
         ("acopiador", "Acopiador (Centro Cachi)"),
         ("administracion", "Administración (Oficina Salta)"),
     ]
@@ -51,6 +52,14 @@ class Usuario(AbstractUser):
     @property
     def avatar_img(self):
         return f"img/avatares/{self.avatar or 'neutral'}.png"
+
+    @property
+    def es_socio_gerente(self):
+        return self.is_superuser or self.rol == "socio_gerente"
+
+    @property
+    def es_responsable_compras(self):
+        return self.rol == "responsable_compras"
 
     @property
     def rol_display(self):

@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from .forms import RegistroForm, AccesoForm, PerfilForm
 from .models import Usuario
-from .services import resolver_solicitud
+from .services import puede_resolver_solicitudes, resolver_solicitud
 
 
 class AccesoView(LoginView):
@@ -164,7 +164,7 @@ def reestablecer_confirmar(request, uidb64, token):
 
 @login_required
 def solicitudes(request):
-    if not request.user.is_superuser:
+    if not puede_resolver_solicitudes(request.user):
         raise PermissionDenied
     return render(
         request,
@@ -180,7 +180,7 @@ def solicitudes(request):
 @login_required
 @require_POST
 def resolver(request, pk):
-    if not request.user.is_superuser:
+    if not puede_resolver_solicitudes(request.user):
         raise PermissionDenied
     get_object_or_404(Usuario, pk=pk)
     accion = request.POST.get("accion")
