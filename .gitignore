@@ -1,4 +1,7 @@
-atl
+# Registro de skills del asistente (generado localmente)
+.atl/
+skill-registry.md
+.skill-registry.cache.json
 .env
 .env.*
 !.env.example
