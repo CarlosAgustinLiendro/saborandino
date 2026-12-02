@@ -34,7 +34,7 @@ Desarrollada para la cátedra **Práctica Profesional II** (Instituto Superior d
 4. **Gestión de Perfil de Usuario**:
    - Selector interactivo de avatares: *Neutral*, *Hombre*, *Mujer*.
    - Edición de nombre y apellido con validación estricta.
-   - Roles diferenciados: Socio Gerente / Administrador vs Operador de Acopio.
+   - Roles diferenciados: Socio Gerente (fija los precios de referencia y rectifica comprobantes ya liquidados), Responsable de Compras y Acopio (rectifica comprobantes y da de alta las cuentas de acopiador), Acopiador y Administración.
 
 5. **Ajustes y Seguridad**:
    - Switch de tema de apariencia (Modo oscuro / claro).
@@ -80,7 +80,8 @@ Abrir en el navegador: [http://localhost:8000](http://localhost:8000)
 | Rol | Usuario | Contraseña | Correo Electrónico |
 | :--- | :--- | :--- | :--- |
 | **Administrador** | `carlos` | `SaborAndino2026!` | `liendrocarlosagustin@gmail.com` |
-| **Operador** | `operador` | `SaborAndino2026!` | `operador@saborandino.com` |
+| **Acopiador** | `operador` | `SaborAndino2026!` | `operador@saborandino.com` |
+| **Responsable de Compras y Acopio** | `compras` | `SaborAndino2026!` | `compras@saborandino.com` |
 
 ---
 
