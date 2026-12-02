@@ -187,6 +187,10 @@
             <a href="{% url 'acopio:liquidacion_detalle' c.liquidacion.id %}" class="pill-tag" style="background:#EBF5E9; color:var(--verde-principal); text-decoration:none; font-weight:700;" title="Ver liquidación {{ c.liquidacion.numero }}">
               &check; {{ c.liquidacion.numero }}
             </a>
+            {% elif c.pendiente_revision %}
+            <a href="{% url 'acopio:recepcion_detalle' c.id %}" class="pill-tag" style="background:var(--naranja-suave); color:var(--naranja); text-decoration:none; font-weight:700;" title="Posible carga doble: revisar antes de liquidar">
+              Revisar
+            </a>
             {% else %}
             <a href="{% url 'acopio:liquidacion_generar' c.id %}" class="btn btn-secundario" style="padding:4px 10px; font-size:0.8rem;" title="Generar liquidación oficial a 30 días">
               + Liquidar

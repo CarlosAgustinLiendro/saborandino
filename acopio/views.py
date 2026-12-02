@@ -4,11 +4,12 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 from .forms import (
     ComprobanteAcopioForm,
     AnticipoForm,
@@ -27,6 +28,7 @@ from .models import (
     HistorialActividad,
     registrar_historial,
 )
+from .services import asignacion_fifo, reajustar_liquidacion, registrar_imputaciones
 
 
 # ==============================================================================
@@ -71,50 +73,106 @@ def recepciones_lista(request):
 
 @login_required
 def recepcion_crear(request):
-    """Carga de pesaje, cálculo de kilos netos y emisión de comprobante (HU-01, HU-02)."""
+    """Carga de pesaje, cálculo de kilos netos y emisión de comprobante (HU-01, HU-02).
+
+    También recibe las recepciones guardadas sin conexión en Cachi cuando el navegador las
+    sincroniza (cabecera X-Sincronizacion, HU-07): el UUID local evita duplicarlas (Q4) y el
+    precio aplicado es el vigente a la fecha y hora de pesaje del dispositivo (respuesta SR1).
+    """
+    sincronizacion = request.headers.get("X-Sincronizacion") == "1"
     if request.method == "POST":
         form = ComprobanteAcopioForm(request.POST)
         if form.is_valid():
+            uuid_local = form.cleaned_data.get("uuid_local")
+            existente = uuid_local and ComprobanteAcopio.objects.filter(uuid_local=uuid_local).first()
+            if existente:
+                return _recepcion_ya_registrada(request, existente, sincronizacion)
+
             comprobante = form.save(commit=False)
             comprobante.usuario_responsable = request.user
+            comprobante.uuid_local = uuid_local
+            comprobante.origen_offline = sincronizacion or request.POST.get("origen_offline") == "1"
+            # La fecha y hora del dispositivo solo vale para recepciones sincronizadas, y nunca en el futuro
+            ahora = timezone.now()
+            pesaje = form.cleaned_data.get("fecha_hora_pesaje") if sincronizacion else None
+            comprobante.fecha_hora_pesaje = min(pesaje, ahora) if pesaje else ahora
 
-            # Obtener precio de referencia vigente para la campaña y producto (HU-03)
-            precio_ref = PrecioReferencia.objects.filter(
-                tipo_producto=comprobante.tipo_producto,
-                campania=comprobante.campania,
-            ).first()
-            comprobante.precio_referencia = (
-                precio_ref.precio_por_kg if precio_ref else Decimal("2500.00")
+            # Precio de referencia vigente al momento del pesaje (HU-03, SR1)
+            precio_ref = PrecioReferencia.vigente(
+                comprobante.tipo_producto, comprobante.campania, comprobante.fecha_hora_pesaje
             )
-
-            # Soporte de contingencia offline en Cachi
-            if request.POST.get("origen_offline") == "1":
-                comprobante.origen_offline = True
+            if precio_ref is None:
+                form.add_error(
+                    None,
+                    "No hay un precio de referencia vigente para esa materia prima y campaña a la fecha del pesaje. "
+                    "El Socio Gerente tiene que fijarlo antes de registrar la recepción.",
+                )
+                if sincronizacion:
+                    return JsonResponse({"ok": False, "errores": form.errors.get_json_data()}, status=400)
+                return render(request, "acopio/recepcion_form.html", {"form": form})
+            comprobante.precio_referencia = precio_ref.precio_por_kg
 
             # Generar número correlativo único (HU-02)
             ultimo = ComprobanteAcopio.objects.order_by("-id").first()
             correlativo = (ultimo.id + 1) if ultimo else 1
             comprobante.numero = f"REC-2026-{correlativo:03d}"
 
-            comprobante.save()
+            try:
+                with transaction.atomic():
+                    # Posible carga doble (Q4): mismo productor, fecha y kilos, con al menos una de las
+                    # dos cargada sin conexión. No se fusionan ni se descartan: quedan para revisión.
+                    parecidos = ComprobanteAcopio.objects.filter(
+                        productor=comprobante.productor,
+                        fecha=comprobante.fecha,
+                        kilos_netos=comprobante.kilos_brutos - comprobante.tara,
+                        liquidacion__isnull=True,
+                    )
+                    if not comprobante.origen_offline:
+                        parecidos = parecidos.filter(origen_offline=True)
+                    comprobante.pendiente_revision = parecidos.exists()
+                    if comprobante.pendiente_revision:
+                        parecidos.update(pendiente_revision=True)
+                    comprobante.save()
+            except IntegrityError:
+                existente = uuid_local and ComprobanteAcopio.objects.filter(uuid_local=uuid_local).first()
+                if not existente:
+                    raise
+                return _recepcion_ya_registrada(request, existente, sincronizacion)
 
             registrar_historial(
                 request.user,
                 "RECEPCION_CREAR",
                 "Recepción y Pesaje",
-                f"Comprobante {comprobante.numero} emitido para {comprobante.productor.nombre_completo} ({comprobante.kilos_netos} kg de {comprobante.tipo_producto.nombre})",
+                f"Comprobante {comprobante.numero} emitido para {comprobante.productor.nombre_completo} ({comprobante.kilos_netos} kg de {comprobante.tipo_producto.nombre})"
+                + (" · sincronizado desde Cachi" if comprobante.origen_offline else "")
+                + (" · pendiente de revisión por posible carga doble" if comprobante.pendiente_revision else ""),
                 comprobante.numero,
             )
 
+            if sincronizacion:
+                return JsonResponse(
+                    {"ok": True, "numero": comprobante.numero, "pendiente_revision": comprobante.pendiente_revision},
+                    status=201,
+                )
             messages.success(
                 request,
                 f"Comprobante {comprobante.numero} emitido correctamente para {comprobante.productor.nombre_completo}.",
             )
             return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
+        if sincronizacion:
+            return JsonResponse({"ok": False, "errores": form.errors.get_json_data()}, status=400)
     else:
         form = ComprobanteAcopioForm(initial={"fecha": timezone.now().date(), "procedencia": "Cachi, Salta"})
 
     return render(request, "acopio/recepcion_form.html", {"form": form})
+
+
+def _recepcion_ya_registrada(request, comprobante, sincronizacion):
+    """La misma recepción reenviada (mismo UUID local) no genera otro comprobante (Q4)."""
+    if sincronizacion:
+        return JsonResponse({"ok": True, "numero": comprobante.numero, "ya_registrado": True})
+    messages.info(request, f"La recepción ya estaba registrada como {comprobante.numero}.")
+    return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
 
 
 @login_required
@@ -135,27 +193,56 @@ def recepcion_detalle(request, pk):
 
 
 @login_required
+@require_POST
+def recepcion_revisar(request, pk):
+    """El acopiador confirma que un comprobante marcado como posible carga doble es válido (Q4)."""
+    usuario = request.user
+    if not (usuario.es_socio_gerente or usuario.rol in ("acopiador", "responsable_compras")):
+        raise PermissionDenied("Solo el personal de acopio puede revisar posibles cargas dobles.")
+    comprobante = get_object_or_404(ComprobanteAcopio, pk=pk, pendiente_revision=True)
+    nota = request.POST.get("nota", "").strip()
+    if not nota:
+        messages.error(request, "Indicá el resultado de la revisión antes de confirmarla.")
+        return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
+    comprobante.pendiente_revision = False
+    comprobante.save(update_fields=["pendiente_revision"])
+    registrar_historial(
+        usuario,
+        "RECEPCION_REVISAR",
+        "Recepción y Pesaje",
+        f"Revisión de posible carga doble en {comprobante.numero}: {nota}",
+        comprobante.numero,
+    )
+    messages.success(request, f"Revisión de {comprobante.numero} registrada.")
+    return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
+
+
+@login_required
 def recepcion_rectificar(request, pk):
-    """Rectificación autorizada de comprobante de acopio sin borrado silencioso (pág. 8 y 14 del informe)."""
-    if not request.user.is_superuser:
-        raise PermissionDenied("Solo el Socio Gerente o Administración pueden autorizar la rectificación de comprobantes.")
+    """Rectificación autorizada de comprobante de acopio sin borrado silencioso (respuesta Q3 del PO).
+
+    La autoriza el Responsable de Compras y Acopio; si el comprobante ya fue liquidado,
+    interviene el Socio Gerente. El motivo y la fecha y hora quedan en el historial.
+    """
+    usuario = request.user
+    if not (usuario.es_socio_gerente or usuario.es_responsable_compras):
+        raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden rectificar comprobantes.")
 
     comprobante = get_object_or_404(ComprobanteAcopio, pk=pk)
+    if hasattr(comprobante, "liquidacion") and not usuario.es_socio_gerente:
+        raise PermissionDenied("El comprobante ya fue liquidado: la rectificación requiere al Socio Gerente.")
     if request.method == "POST":
         form = RectificacionForm(request.POST, instance=comprobante)
         if form.is_valid():
             anterior = f"Bruto: {comprobante.kilos_brutos} kg, Tara: {comprobante.tara} kg, Netos: {comprobante.kilos_netos} kg, Humedad: {comprobante.porcentaje_humedad}%"
-            rect = form.save(commit=False)
-            rect.rectificado = True
-            rect.save()
+            with transaction.atomic():
+                rect = form.save(commit=False)
+                rect.rectificado = True
+                rect.save()
+                # Si ya tenía liquidación, recalcular bruto, anticipos imputados y saldo
+                if hasattr(rect, "liquidacion"):
+                    reajustar_liquidacion(rect.liquidacion)
             nuevo = f"Bruto: {rect.kilos_brutos} kg, Tara: {rect.tara} kg, Netos: {rect.kilos_netos} kg, Humedad: {rect.porcentaje_humedad}%"
-
-            # Si ya tenía liquidación, recalcular bruto y saldo
-            if hasattr(rect, "liquidacion"):
-                liq = rect.liquidacion
-                liq.importe_bruto = rect.kilos_netos * rect.precio_referencia
-                liq.saldo_neto = max(Decimal("0.00"), liq.importe_bruto - liq.total_anticipos)
-                liq.save()
 
             registrar_historial(
                 request.user,
@@ -250,7 +337,8 @@ def liquidacion_generar(request, comprobante_id):
     """
     Genera la liquidación para un comprobante de acopio (HU-05):
     - Bruto = kilos netos * precio de referencia
-    - Descuenta anticipos no imputados del productor (sin duplicar)
+    - Descuenta los anticipos por orden FIFO: cada anticipo va al comprobante pendiente
+      más antiguo y el excedente pasa al siguiente (respuesta Q1 del PO)
     - Vencimiento = recepción + 30 días corridos
     """
     comprobante = get_object_or_404(ComprobanteAcopio, pk=comprobante_id)
@@ -259,18 +347,23 @@ def liquidacion_generar(request, comprobante_id):
         messages.info(request, "Este comprobante ya cuenta con una liquidación generada.")
         return redirect("acopio:liquidacion_detalle", pk=comprobante.liquidacion.pk)
 
+    if comprobante.pendiente_revision:
+        messages.error(
+            request,
+            "El comprobante está marcado como posible carga doble: el acopiador tiene que revisarlo antes de liquidarlo.",
+        )
+        return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
+
     with transaction.atomic():
         # 1. Calcular importe bruto
-        importe_bruto = comprobante.kilos_netos * comprobante.precio_referencia
+        importe_bruto = comprobante.importe_bruto
 
-        # 2. Buscar anticipos del productor pendientes de imputar (sin duplicar)
-        anticipos_pendientes = Anticipo.objects.filter(
-            productor=comprobante.productor, imputado=False
-        )
-        total_anticipos = sum(a.importe for a in anticipos_pendientes)
+        # 2. Anticipos que le corresponden por orden FIFO (sin duplicar)
+        asignado = asignacion_fifo(comprobante)
+        total_anticipos = sum((importe for _, importe in asignado), Decimal("0.00"))
 
-        # 3. Saldo neto a pagar
-        saldo_neto = max(Decimal("0.00"), importe_bruto - total_anticipos)
+        # 3. Saldo neto a pagar (nunca negativo: lo imputado no supera el bruto)
+        saldo_neto = importe_bruto - total_anticipos
 
         # 4. Vencimiento a 30 días corridos desde la fecha de recepción (HU-05)
         fecha_vencimiento = comprobante.fecha + timedelta(days=30)
@@ -291,10 +384,8 @@ def liquidacion_generar(request, comprobante_id):
             estado="Liquidado",
         )
 
-        # Imputar anticipos aplicados para no descontarlos nuevamente
-        if anticipos_pendientes.exists():
-            liquidacion.anticipos_aplicados.set(anticipos_pendientes)
-            anticipos_pendientes.update(imputado=True)
+        # Registrar las imputaciones para no descontar dos veces el mismo importe
+        registrar_imputaciones(liquidacion, asignado)
 
         registrar_historial(
             request.user,
@@ -317,7 +408,7 @@ def liquidacion_detalle(request, pk):
     liquidacion = get_object_or_404(
         Liquidacion.objects.select_related(
             "comprobante__productor", "comprobante__tipo_producto", "comprobante__campania", "usuario_responsable"
-        ).prefetch_related("anticipos_aplicados"),
+        ).prefetch_related("imputaciones__anticipo"),
         pk=pk,
     )
     return render(request, "acopio/liquidacion_detalle.html", {"liquidacion": liquidacion})
@@ -329,26 +420,35 @@ def liquidacion_detalle(request, pk):
 
 @login_required
 def precios_lista(request):
-    """Consulta de precios de referencia fijados por campaña (HU-03)."""
+    """Precios vigentes por campaña y materia prima, con el histórico completo (HU-03, Q2)."""
     precios = PrecioReferencia.objects.select_related(
         "tipo_producto", "campania", "fijado_por"
-    ).all()
+    ).order_by("tipo_producto__nombre", "campania__nombre", "-vigente_desde", "-id")
+    ahora = timezone.now()
+    vigentes, historial, vistos = [], [], set()
+    for precio in precios:
+        clave = (precio.tipo_producto_id, precio.campania_id)
+        if clave not in vistos and precio.vigente_desde <= ahora:
+            vistos.add(clave)
+            vigentes.append(precio)
+        else:
+            historial.append(precio)
     return render(
         request,
         "acopio/precios_lista.html",
-        {"precios": precios, "es_gerente": request.user.is_superuser},
+        {"precios": vigentes, "historial": historial, "es_gerente": request.user.es_socio_gerente},
     )
 
 
 @login_required
 def precio_guardar(request, pk=None):
-    """Solo el Socio Gerente / Administrador puede fijar o modificar precios (HU-03)."""
-    if not request.user.is_superuser:
+    """Solo el Socio Gerente fija precios. Cada cambio crea un registro nuevo (HU-03, Q2)."""
+    if not request.user.es_socio_gerente:
         raise PermissionDenied("Solo el Socio Gerente puede modificar los precios de referencia.")
 
-    instancia = get_object_or_404(PrecioReferencia, pk=pk) if pk else None
+    anterior = get_object_or_404(PrecioReferencia, pk=pk) if pk else None
     if request.method == "POST":
-        form = PrecioReferenciaForm(request.POST, instance=instancia)
+        form = PrecioReferenciaForm(request.POST)
         if form.is_valid():
             precio = form.save(commit=False)
             precio.fijado_por = request.user
@@ -358,16 +458,23 @@ def precio_guardar(request, pk=None):
                 request.user,
                 "PRECIO_MODIFICAR",
                 "Precios de Referencia",
-                f"Precio de referencia fijado para {precio.tipo_producto.nombre} ({precio.campania.nombre}): ${precio.precio_por_kg}/kg",
+                f"Precio de referencia fijado para {precio.tipo_producto.nombre} ({precio.campania.nombre}): ${precio.precio_por_kg}/kg, vigente desde {timezone.localtime(precio.vigente_desde).strftime('%d/%m/%Y %H:%M')}"
+                + (f". El precio anterior (${anterior.precio_por_kg}/kg) queda en el histórico" if anterior else ""),
                 f"{precio.tipo_producto.nombre} - {precio.campania.nombre}",
             )
 
-            messages.success(request, f"Precio de referencia para {precio.tipo_producto} actualizado a ${precio.precio_por_kg}/kg.")
+            messages.success(request, f"Precio de referencia para {precio.tipo_producto} fijado en ${precio.precio_por_kg}/kg.")
             return redirect("acopio:precios_lista")
+    elif anterior:
+        form = PrecioReferenciaForm(initial={
+            "tipo_producto": anterior.tipo_producto_id,
+            "campania": anterior.campania_id,
+            "precio_por_kg": anterior.precio_por_kg,
+        })
     else:
-        form = PrecioReferenciaForm(instance=instancia)
+        form = PrecioReferenciaForm()
 
-    return render(request, "acopio/precio_form.html", {"form": form, "instancia": instancia})
+    return render(request, "acopio/precio_form.html", {"form": form, "instancia": anterior})
 
 
 # ==============================================================================
@@ -447,7 +554,9 @@ def productor_detalle(request, pk):
 
     total_kilos = recepciones.aggregate(total=Sum("kilos_netos"))["total"] or Decimal("0.00")
     total_anticipos = anticipos.aggregate(total=Sum("importe"))["total"] or Decimal("0.00")
-    anticipos_pendientes = anticipos.filter(imputado=False).aggregate(total=Sum("importe"))["total"] or Decimal("0.00")
+    anticipos_pendientes = sum(
+        (a.saldo_pendiente for a in anticipos.filter(imputado=False)), Decimal("0.00")
+    )
     total_liquidado_bruto = liquidaciones.aggregate(total=Sum("importe_bruto"))["total"] or Decimal("0.00")
     saldo_neto_liquidado = liquidaciones.aggregate(total=Sum("saldo_neto"))["total"] or Decimal("0.00")
 

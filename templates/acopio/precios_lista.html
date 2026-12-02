@@ -41,7 +41,7 @@
     <h3 style="font-size:1.15rem; font-weight:700; margin:0; color:var(--texto);">
       Matriz de Precios Vigentes
     </h3>
-    <span class="pill-tag">{{ precios.count }} combinaciones</span>
+    <span class="pill-tag">{{ precios|length }} combinaciones</span>
   </div>
 
   {% if precios %}
@@ -52,7 +52,7 @@
           <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">MATERIA PRIMA</th>
           <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">CAMPAÑA</th>
           <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:right;">PRECIO POR KG ($)</th>
-          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">ÚLTIMA MODIFICACIÓN</th>
+          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">VIGENTE DESDE</th>
           <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">FIJADO POR</th>
           {% if es_gerente %}
           <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">ACCIONES</th>
@@ -72,7 +72,7 @@
             ${{ p.precio_por_kg|floatformat:2 }} / kg
           </td>
           <td style="padding:14px 18px; color:var(--texto); font-size:0.88rem; white-space:nowrap;">
-            {{ p.fecha_fijacion|date:"d/m/Y H:i" }}
+            {{ p.vigente_desde|date:"d/m/Y H:i" }}
           </td>
           <td style="padding:14px 18px; color:var(--texto); font-size:0.9rem;">
             <div style="display:inline-flex; align-items:center; gap:8px;">
@@ -83,7 +83,7 @@
           {% if es_gerente %}
           <td style="padding:14px 18px; text-align:center;">
             <a href="{% url 'acopio:precio_editar' p.id %}" class="btn btn-secundario" style="padding:6px 14px; font-size:0.85rem;">
-              Editar Precio
+              Actualizar Precio
             </a>
           </td>
           {% endif %}
@@ -107,4 +107,39 @@
   </div>
   {% endif %}
 </div>
+
+{% if historial %}
+<div style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); box-shadow:var(--sombra-sm); overflow:hidden; margin-top:24px;">
+  <div style="padding:18px 22px; border-bottom:1px solid var(--borde); display:flex; justify-content:space-between; align-items:center;">
+    <h3 style="font-size:1.15rem; font-weight:700; margin:0; color:var(--texto);">
+      Histórico de Precios
+    </h3>
+    <span class="pill-tag">{{ historial|length }} registros anteriores</span>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="tabla-admin" style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="background-color:var(--fondo-hover); text-align:left; border-bottom:1px solid var(--borde);">
+          <th style="padding:12px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">MATERIA PRIMA</th>
+          <th style="padding:12px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">CAMPAÑA</th>
+          <th style="padding:12px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:right;">PRECIO POR KG ($)</th>
+          <th style="padding:12px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">VIGENTE DESDE</th>
+          <th style="padding:12px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">FIJADO POR</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in historial %}
+        <tr style="border-bottom:1px solid var(--borde);">
+          <td style="padding:12px 18px; font-size:0.92rem; color:var(--texto);">{{ p.tipo_producto.nombre }}</td>
+          <td style="padding:12px 18px; font-size:0.9rem; color:var(--texto-secundario);">{{ p.campania.nombre }}</td>
+          <td style="padding:12px 18px; font-family:monospace; font-size:0.98rem; color:var(--texto-secundario); text-align:right;">${{ p.precio_por_kg|floatformat:2 }} / kg</td>
+          <td style="padding:12px 18px; font-size:0.88rem; color:var(--texto); white-space:nowrap;">{{ p.vigente_desde|date:"d/m/Y H:i" }}</td>
+          <td style="padding:12px 18px; font-size:0.9rem; color:var(--texto);">{{ p.fijado_por.get_full_name|default:p.fijado_por.username }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

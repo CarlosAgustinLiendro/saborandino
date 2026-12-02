@@ -1,8 +1,9 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from catalogo.models import Categoria, Producto
 from acopio.models import (
     Productor,
@@ -11,6 +12,7 @@ from acopio.models import (
     PrecioReferencia,
     ComprobanteAcopio,
     Anticipo,
+    ImputacionAnticipo,
     Liquidacion,
 )
 
@@ -51,12 +53,33 @@ class Command(BaseCommand):
                 "is_staff": False,
                 "is_active": True,
                 "estado": "aprobado",
+                "rol": "acopiador",
             },
         )
         if op_created:
             operador_user.set_password("SaborAndino2026!")
             operador_user.save()
             self.stdout.write(self.style.SUCCESS("Operador 'operador' creado con éxito."))
+
+        # Responsable de Compras y Acopio: rectifica comprobantes y da de alta a los acopiadores (Q3, Q5)
+        compras_user, compras_created = User.objects.get_or_create(
+            username="compras",
+            defaults={
+                "email": "compras@saborandino.com",
+                "first_name": "Responsable",
+                "last_name": "de Compras",
+                "avatar": "neutral",
+                "is_superuser": False,
+                "is_staff": False,
+                "is_active": True,
+                "estado": "aprobado",
+                "rol": "responsable_compras",
+            },
+        )
+        if compras_created:
+            compras_user.set_password("SaborAndino2026!")
+            compras_user.save()
+            self.stdout.write(self.style.SUCCESS("Responsable de Compras 'compras' creado con éxito."))
 
         call_command("cargar_demo", usuario="carlos")
 
@@ -96,12 +119,19 @@ class Command(BaseCommand):
             ("Ají seco calchaquí", Decimal("3100.00")),
             ("Páprika dulce", Decimal("3300.00")),
         ]
+        # Vigentes desde el inicio de la campaña; los cambios posteriores se agregan al histórico (Q2)
+        inicio_campania = timezone.make_aware(datetime(2026, 1, 15, 8, 0))
         for m_nombre, precio in precios_config:
-            PrecioReferencia.objects.get_or_create(
-                tipo_producto=materia_objs[m_nombre],
-                campania=campania_2026,
-                defaults={"precio_por_kg": precio, "fijado_por": admin_user},
-            )
+            if not PrecioReferencia.objects.filter(
+                tipo_producto=materia_objs[m_nombre], campania=campania_2026
+            ).exists():
+                PrecioReferencia.objects.create(
+                    tipo_producto=materia_objs[m_nombre],
+                    campania=campania_2026,
+                    precio_por_kg=precio,
+                    vigente_desde=inicio_campania,
+                    fijado_por=admin_user,
+                )
 
         # 4. Padrón de 47 Productores de los Valles Calchaquíes
         productores_nombres = [
@@ -228,7 +258,7 @@ class Command(BaseCommand):
                 usuario_responsable=admin_user,
                 estado="Liquidado",
             )
-            liq1.anticipos_aplicados.add(ant1)
+            ImputacionAnticipo.objects.create(liquidacion=liq1, anticipo=ant1, importe=ant1.importe)
 
         # Recepción 2 para Cooperativa Calchaquí
         ComprobanteAcopio.objects.get_or_create(

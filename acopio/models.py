@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
@@ -49,6 +50,8 @@ class TipoMateriaPrima(models.Model):
 
 
 class PrecioReferencia(models.Model):
+    """Cada cambio de precio es un registro nuevo: el histórico nunca se sobrescribe (respuesta Q2 del PO)."""
+
     tipo_producto = models.ForeignKey(
         TipoMateriaPrima, on_delete=models.PROTECT, verbose_name="tipo de materia prima"
     )
@@ -61,7 +64,8 @@ class PrecioReferencia(models.Model):
         decimal_places=2,
         validators=[MinValueValidator(0.01)],
     )
-    fecha_fijacion = models.DateTimeField("fecha de fijación", auto_now=True)
+    vigente_desde = models.DateTimeField("vigente desde", default=timezone.now)
+    fecha_fijacion = models.DateTimeField("fecha de fijación", auto_now_add=True)
     fijado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -69,13 +73,25 @@ class PrecioReferencia(models.Model):
     )
 
     class Meta:
-        ordering = ["-fecha_fijacion"]
-        unique_together = [("tipo_producto", "campania")]
+        ordering = ["-vigente_desde", "-id"]
         verbose_name = "precio de referencia"
         verbose_name_plural = "precios de referencia"
 
     def __str__(self):
         return f"{self.tipo_producto} - {self.campania}: ${self.precio_por_kg}/kg"
+
+    @classmethod
+    def vigente(cls, tipo_producto, campania, momento=None):
+        """Precio con vigente_desde anterior o igual al momento dado (por defecto, ahora)."""
+        return (
+            cls.objects.filter(
+                tipo_producto=tipo_producto,
+                campania=campania,
+                vigente_desde__lte=momento or timezone.now(),
+            )
+            .order_by("-vigente_desde", "-id")
+            .first()
+        )
 
 
 class ComprobanteAcopio(models.Model):
@@ -133,6 +149,13 @@ class ComprobanteAcopio(models.Model):
     rectificado = models.BooleanField("rectificado", default=False)
     motivo_rectificacion = models.TextField("motivo de rectificación", blank=True)
     origen_offline = models.BooleanField("registrado en contingencia offline", default=False)
+    uuid_local = models.UUIDField(
+        "identificador local (UUID)", null=True, blank=True, unique=True, editable=False
+    )
+    fecha_hora_pesaje = models.DateTimeField("fecha y hora de pesaje", null=True, blank=True)
+    pendiente_revision = models.BooleanField(
+        "pendiente de revisión manual (posible carga doble)", default=False
+    )
     creado = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -154,6 +177,11 @@ class ComprobanteAcopio(models.Model):
         if self.kilos_brutos is not None and self.tara is not None:
             self.kilos_netos = self.kilos_brutos - self.tara
         super().save(*args, **kwargs)
+
+    @property
+    def importe_bruto(self):
+        bruto = Decimal(self.kilos_netos or 0) * Decimal(self.precio_referencia or 0)
+        return bruto.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class Anticipo(models.Model):
@@ -188,6 +216,12 @@ class Anticipo(models.Model):
     def __str__(self):
         return f"{self.numero} - {self.productor.nombre_completo} (${self.importe})"
 
+    @property
+    def saldo_pendiente(self):
+        """Parte del anticipo que todavía no se imputó a ninguna liquidación."""
+        imputado = self.imputaciones.aggregate(total=models.Sum("importe"))["total"] or 0
+        return self.importe - imputado
+
 
 class Liquidacion(models.Model):
     numero = models.CharField("número de liquidación", max_length=30, unique=True)
@@ -213,7 +247,6 @@ class Liquidacion(models.Model):
         choices=[("Pendiente", "Pendiente"), ("Liquidado", "Liquidado")],
         default="Liquidado",
     )
-    anticipos_aplicados = models.ManyToManyField(Anticipo, blank=True, verbose_name="anticipos imputados")
 
     class Meta:
         ordering = ["-fecha_liquidacion", "-id"]
@@ -224,10 +257,31 @@ class Liquidacion(models.Model):
         return f"{self.numero} - {self.comprobante.productor.nombre_completo} (${self.saldo_neto})"
 
 
+class ImputacionAnticipo(models.Model):
+    """Parte de un anticipo descontada en una liquidación (imputación FIFO, respuesta Q1 del PO)."""
+
+    liquidacion = models.ForeignKey(
+        Liquidacion, on_delete=models.CASCADE, related_name="imputaciones", verbose_name="liquidación"
+    )
+    anticipo = models.ForeignKey(
+        Anticipo, on_delete=models.PROTECT, related_name="imputaciones", verbose_name="anticipo"
+    )
+    importe = models.DecimalField("importe imputado ($)", max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["anticipo__fecha", "anticipo_id", "id"]
+        verbose_name = "imputación de anticipo"
+        verbose_name_plural = "imputaciones de anticipos"
+
+    def __str__(self):
+        return f"{self.anticipo.numero} -> {self.liquidacion.numero}: ${self.importe}"
+
+
 class HistorialActividad(models.Model):
     ACCIONES = [
         ("RECEPCION_CREAR", "Creación de recepción de acopio"),
         ("RECEPCION_RECTIFICAR", "Rectificación de comprobante de acopio"),
+        ("RECEPCION_REVISAR", "Revisión de posible carga doble"),
         ("PRECIO_MODIFICAR", "Modificación de precio de referencia"),
         ("ANTICIPO_REGISTRAR", "Registro de anticipo en efectivo"),
         ("LIQUIDACION_EMITIR", "Emisión de liquidación"),

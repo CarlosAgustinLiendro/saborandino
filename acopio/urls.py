@@ -9,6 +9,7 @@ urlpatterns = [
     path("recepciones/nueva/", views.recepcion_crear, name="recepcion_crear"),
     path("recepciones/<int:pk>/", views.recepcion_detalle, name="recepcion_detalle"),
     path("recepciones/<int:pk>/rectificar/", views.recepcion_rectificar, name="recepcion_rectificar"),
+    path("recepciones/<int:pk>/revisar/", views.recepcion_revisar, name="recepcion_revisar"),
 
     # Proceso 4: Anticipos
     path("anticipos/", views.anticipos_lista, name="anticipos_lista"),

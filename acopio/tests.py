@@ -1,9 +1,11 @@
-from datetime import date, timedelta
+import uuid
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase, Client
 from django.urls import reverse
+from django.utils import timezone
 from .models import (
     Productor,
     Campania,
@@ -144,8 +146,12 @@ class AcopioHU1ToHU7Tests(TestCase):
             },
         )
         self.assertEqual(resp_mod.status_code, 302)
+        # Q2: el precio anterior no se sobrescribe; el nuevo queda vigente
         self.precio_ref.refresh_from_db()
-        self.assertEqual(self.precio_ref.precio_por_kg, Decimal("3200.00"))
+        self.assertEqual(self.precio_ref.precio_por_kg, Decimal("2850.00"))
+        self.assertEqual(PrecioReferencia.objects.count(), 2)
+        vigente = PrecioReferencia.vigente(self.tipo_producto, self.campania)
+        self.assertEqual(vigente.precio_por_kg, Decimal("3200.00"))
 
     def test_hu04_registro_anticipo_y_validacion_importe(self):
         """HU-04: Registro de anticipo en efectivo con rechazo de importes <= 0."""
@@ -637,3 +643,239 @@ class AcopioHU1ToHU7Tests(TestCase):
         self.assertIn("Finca Las Pailas", resp.context["productor"].nombre_completo)
         self.assertContains(resp, "Ficha Integral de Productor")
 
+
+
+def _momento(*args):
+    return timezone.make_aware(datetime(*args))
+
+
+class RespuestasProductOwnerTests(TestCase):
+    """Reglas que el referente definió como Product Owner (Anexo A del informe: Q1 a Q5 y SR1)."""
+
+    def setUp(self):
+        self.gerente = User.objects.create_superuser(
+            username="gerente_po", email="gerente_po@saborandino.com", password="GerentePassword2026!"
+        )
+        self.compras = User.objects.create_user(
+            username="compras_po", email="compras_po@saborandino.com", password="ComprasPassword2026!",
+            is_active=True, estado="aprobado", rol="responsable_compras",
+        )
+        self.acopiador = User.objects.create_user(
+            username="acopiador_po", email="acopiador_po@saborandino.com", password="AcopiadorPassword2026!",
+            is_active=True, estado="aprobado", rol="acopiador",
+        )
+        self.productor = Productor.objects.create(nombre_completo="Finca Prueba FIFO")
+        self.campania = Campania.objects.create(
+            nombre="Campaña PO", fecha_inicio=date(2026, 1, 1), fecha_fin=date(2026, 12, 31)
+        )
+        self.tipo = TipoMateriaPrima.objects.create(nombre="Comino PO")
+        self.precio = PrecioReferencia.objects.create(
+            tipo_producto=self.tipo, campania=self.campania, precio_por_kg=Decimal("1000.00"),
+            vigente_desde=_momento(2026, 1, 1, 8, 0), fijado_por=self.gerente,
+        )
+
+    def comprobante(self, numero, fecha, netos):
+        return ComprobanteAcopio.objects.create(
+            numero=numero, productor=self.productor, tipo_producto=self.tipo, campania=self.campania,
+            fecha=fecha, kilos_brutos=Decimal(netos) + 100, tara=Decimal("100"),
+            precio_referencia=Decimal("1000.00"), usuario_responsable=self.acopiador,
+        )
+
+    def anticipo(self, numero, fecha, importe):
+        return Anticipo.objects.create(
+            numero=numero, productor=self.productor, fecha=fecha, importe=Decimal(importe),
+            usuario_registro=self.compras,
+        )
+
+    def cliente(self, usuario):
+        client = Client(SERVER_NAME="localhost")
+        client.force_login(usuario)
+        return client
+
+    def liquidar(self, comprobante):
+        self.cliente(self.gerente).get(reverse("acopio:liquidacion_generar", args=[comprobante.id]))
+        return Liquidacion.objects.filter(comprobante=comprobante).first()
+
+    def sincronizar(self, uuid_local, fecha_hora_pesaje, bruto="1100.00", fecha="2026-03-10"):
+        return self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {
+                "productor": self.productor.id, "tipo_producto": self.tipo.id, "campania": self.campania.id,
+                "fecha": fecha, "procedencia": "Cachi, Salta", "kilos_brutos": bruto, "tara": "100.00",
+                "porcentaje_humedad": "10.0", "uuid_local": uuid_local, "fecha_hora_pesaje": fecha_hora_pesaje,
+            },
+            HTTP_X_SINCRONIZACION="1",
+        )
+
+    def test_q1_excedente_del_anticipo_pasa_al_siguiente_comprobante(self):
+        ant = self.anticipo("ANT-PO-1", date(2026, 1, 20), "150000.00")
+        comp1 = self.comprobante("REC-PO-1", date(2026, 2, 1), "100")  # $ 100.000
+        comp2 = self.comprobante("REC-PO-2", date(2026, 2, 5), "100")  # $ 100.000
+
+        liq1 = self.liquidar(comp1)
+        self.assertEqual(liq1.total_anticipos, Decimal("100000.00"))
+        self.assertEqual(liq1.saldo_neto, Decimal("0.00"))
+        ant.refresh_from_db()
+        self.assertFalse(ant.imputado)
+        self.assertEqual(ant.saldo_pendiente, Decimal("50000.00"))
+
+        liq2 = self.liquidar(comp2)
+        self.assertEqual(liq2.total_anticipos, Decimal("50000.00"))
+        self.assertEqual(liq2.saldo_neto, Decimal("50000.00"))
+        ant.refresh_from_db()
+        self.assertTrue(ant.imputado)
+        self.assertEqual(ant.saldo_pendiente, Decimal("0.00"))
+
+    def test_q1_un_comprobante_nuevo_no_toma_el_anticipo_del_mas_antiguo(self):
+        self.anticipo("ANT-PO-2", date(2026, 1, 20), "80000.00")
+        viejo = self.comprobante("REC-PO-VIEJO", date(2026, 2, 1), "100")
+        nuevo = self.comprobante("REC-PO-NUEVO", date(2026, 2, 5), "100")
+
+        self.assertEqual(self.liquidar(nuevo).total_anticipos, Decimal("0.00"))
+        self.assertEqual(self.liquidar(viejo).total_anticipos, Decimal("80000.00"))
+
+    def test_q1_rectificacion_que_baja_el_bruto_libera_el_excedente(self):
+        ant = self.anticipo("ANT-PO-3", date(2026, 1, 20), "100000.00")
+        comp1 = self.comprobante("REC-PO-R1", date(2026, 2, 1), "100")
+        comp2 = self.comprobante("REC-PO-R2", date(2026, 2, 5), "100")
+        self.assertEqual(self.liquidar(comp1).total_anticipos, Decimal("100000.00"))
+
+        self.cliente(self.gerente).post(
+            reverse("acopio:recepcion_rectificar", args=[comp1.id]),
+            {"kilos_brutos": "160.00", "tara": "100.00", "porcentaje_humedad": "10.0",
+             "observaciones": "", "motivo_rectificacion": "Kilos mal cargados"},
+        )
+        liq1 = Liquidacion.objects.get(comprobante=comp1)
+        self.assertEqual(liq1.importe_bruto, Decimal("60000.00"))
+        self.assertEqual(liq1.total_anticipos, Decimal("60000.00"))
+        self.assertEqual(liq1.saldo_neto, Decimal("0.00"))
+        ant.refresh_from_db()
+        self.assertEqual(ant.saldo_pendiente, Decimal("40000.00"))
+        self.assertEqual(self.liquidar(comp2).total_anticipos, Decimal("40000.00"))
+
+    def test_q2_cambio_de_precio_crea_registro_y_conserva_el_historial(self):
+        resp = self.cliente(self.gerente).post(
+            reverse("acopio:precio_editar", args=[self.precio.id]),
+            {"tipo_producto": self.tipo.id, "campania": self.campania.id, "precio_por_kg": "1500.00"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.precio.refresh_from_db()
+        self.assertEqual(self.precio.precio_por_kg, Decimal("1000.00"))
+        self.assertEqual(PrecioReferencia.vigente(self.tipo, self.campania).precio_por_kg, Decimal("1500.00"))
+
+        lista = self.cliente(self.acopiador).get(reverse("acopio:precios_lista"))
+        self.assertEqual([p.precio_por_kg for p in lista.context["precios"]], [Decimal("1500.00")])
+        self.assertEqual([p.precio_por_kg for p in lista.context["historial"]], [Decimal("1000.00")])
+
+    def test_sr1_recepcion_sincronizada_usa_el_precio_vigente_al_pesaje(self):
+        PrecioReferencia.objects.create(
+            tipo_producto=self.tipo, campania=self.campania, precio_por_kg=Decimal("1500.00"),
+            vigente_desde=_momento(2026, 3, 10, 12, 0), fijado_por=self.gerente,
+        )
+        antes = self.sincronizar(str(uuid.uuid4()), "2026-03-10T09:00:00-03:00")
+        despues = self.sincronizar(str(uuid.uuid4()), "2026-03-10T15:00:00-03:00", bruto="1200.00")
+        self.assertEqual(antes.status_code, 201)
+        self.assertEqual(despues.status_code, 201)
+        self.assertEqual(
+            ComprobanteAcopio.objects.get(numero=antes.json()["numero"]).precio_referencia, Decimal("1000.00")
+        )
+        comp = ComprobanteAcopio.objects.get(numero=despues.json()["numero"])
+        self.assertEqual(comp.precio_referencia, Decimal("1500.00"))
+        self.assertTrue(comp.origen_offline)
+
+        # Fuera de la sincronización, la fecha y hora enviada por el navegador no elige el precio
+        self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {"productor": self.productor.id, "tipo_producto": self.tipo.id, "campania": self.campania.id,
+             "fecha": "2026-03-11", "procedencia": "Cachi, Salta", "kilos_brutos": "1300.00", "tara": "100.00",
+             "porcentaje_humedad": "10.0", "fecha_hora_pesaje": "2026-01-02T09:00:00-03:00"},
+        )
+        online = ComprobanteAcopio.objects.get(fecha=date(2026, 3, 11))
+        self.assertEqual(online.precio_referencia, Decimal("1500.00"))
+        self.assertFalse(online.origen_offline)
+
+    def test_sin_precio_vigente_al_pesaje_se_rechaza_la_recepcion(self):
+        resp = self.sincronizar(str(uuid.uuid4()), "2025-12-31T09:00:00-03:00")
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(resp.json()["ok"])
+        sin_precio = TipoMateriaPrima.objects.create(nombre="Sin precio PO")
+        online = self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {"productor": self.productor.id, "tipo_producto": sin_precio.id, "campania": self.campania.id,
+             "fecha": "2026-03-10", "procedencia": "Cachi, Salta", "kilos_brutos": "1100.00", "tara": "100.00",
+             "porcentaje_humedad": "10.0"},
+        )
+        self.assertEqual(online.status_code, 200)
+        self.assertContains(online, "No hay un precio de referencia vigente")
+        self.assertEqual(ComprobanteAcopio.objects.count(), 0)
+
+    def test_q4_carga_en_linea_igual_a_una_sincronizada_tambien_queda_para_revision(self):
+        self.sincronizar(str(uuid.uuid4()), "2026-03-10T09:00:00-03:00")
+        self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {"productor": self.productor.id, "tipo_producto": self.tipo.id, "campania": self.campania.id,
+             "fecha": "2026-03-10", "procedencia": "Cachi, Salta", "kilos_brutos": "1100.00", "tara": "100.00",
+             "porcentaje_humedad": "10.0"},
+        )
+        self.assertEqual(ComprobanteAcopio.objects.filter(pendiente_revision=True).count(), 2)
+
+    def test_q1_comprobante_en_revision_no_retiene_anticipos(self):
+        self.anticipo("ANT-PO-4", date(2026, 1, 20), "80000.00")
+        en_revision = self.comprobante("REC-PO-REV", date(2026, 2, 1), "100")
+        en_revision.pendiente_revision = True
+        en_revision.save()
+        nuevo = self.comprobante("REC-PO-OK", date(2026, 2, 5), "100")
+        self.assertEqual(self.liquidar(nuevo).total_anticipos, Decimal("80000.00"))
+
+    def test_q4_uuid_repetido_no_duplica_y_carga_doble_queda_para_revision(self):
+        u = str(uuid.uuid4())
+        self.assertEqual(self.sincronizar(u, "2026-03-10T09:00:00-03:00").status_code, 201)
+        repetido = self.sincronizar(u, "2026-03-10T09:00:00-03:00")
+        self.assertEqual(repetido.status_code, 200)
+        self.assertTrue(repetido.json()["ya_registrado"])
+        self.assertEqual(ComprobanteAcopio.objects.count(), 1)
+
+        doble = self.sincronizar(str(uuid.uuid4()), "2026-03-10T09:05:00-03:00")
+        self.assertTrue(doble.json()["pendiente_revision"])
+        self.assertEqual(ComprobanteAcopio.objects.filter(pendiente_revision=True).count(), 2)
+
+        comp = ComprobanteAcopio.objects.get(numero=doble.json()["numero"])
+        self.assertIsNone(self.liquidar(comp))
+
+        self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_revisar", args=[comp.id]), {"nota": "Son dos entregas distintas"}
+        )
+        comp.refresh_from_db()
+        self.assertFalse(comp.pendiente_revision)
+        self.assertTrue(HistorialActividad.objects.filter(accion="RECEPCION_REVISAR").exists())
+        self.assertIsNotNone(self.liquidar(comp))
+
+        invalida = self.sincronizar(str(uuid.uuid4()), "2026-03-10T09:10:00-03:00", bruto="50.00")
+        self.assertEqual(invalida.status_code, 400)
+        self.assertFalse(invalida.json()["ok"])
+
+    def test_q3_rectifica_el_responsable_y_el_gerente_si_ya_fue_liquidado(self):
+        comp = self.comprobante("REC-PO-Q3", date(2026, 2, 1), "100")
+        url = reverse("acopio:recepcion_rectificar", args=[comp.id])
+        datos = {"kilos_brutos": "190.00", "tara": "100.00", "porcentaje_humedad": "10.0",
+                 "observaciones": "", "motivo_rectificacion": "Tara de cajones errónea"}
+
+        self.assertEqual(self.cliente(self.acopiador).get(url).status_code, 403)
+        self.assertEqual(self.cliente(self.compras).post(url, datos).status_code, 302)
+        comp.refresh_from_db()
+        self.assertTrue(comp.rectificado)
+        evento = HistorialActividad.objects.get(accion="RECEPCION_RECTIFICAR")
+        self.assertIn("Tara de cajones errónea", evento.descripcion)
+        self.assertEqual(evento.usuario, self.compras)
+
+        self.liquidar(comp)
+        self.assertEqual(self.cliente(self.compras).get(url).status_code, 403)
+        self.assertEqual(self.cliente(self.gerente).get(url).status_code, 200)
+
+    def test_hu08_permisos_por_rol_para_fijar_precios(self):
+        socio = User.objects.create_user(
+            username="socio_po", email="socio_po@saborandino.com", password="SocioPassword2026!",
+            is_active=True, estado="aprobado", rol="socio_gerente",
+        )
+        self.assertEqual(self.cliente(socio).get(reverse("acopio:precio_crear")).status_code, 200)
+        self.assertEqual(self.cliente(self.compras).get(reverse("acopio:precio_crear")).status_code, 403)

@@ -142,6 +142,9 @@
             <span class="pill-tag" style="background:var(--naranja-suave); color:var(--naranja); font-weight:700;">
               Pendiente de Descuento
             </span>
+            {% if a.saldo_pendiente != a.importe %}
+            <div style="font-size:0.78rem; color:var(--texto-secundario); margin-top:4px;">Resta ${{ a.saldo_pendiente|floatformat:2 }}</div>
+            {% endif %}
             {% endif %}
           </td>
         </tr>

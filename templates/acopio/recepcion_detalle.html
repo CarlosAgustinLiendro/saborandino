@@ -27,7 +27,7 @@
       </svg>
       Imprimir Comprobante
     </button>
-    {% if user.is_superuser or user.is_staff %}
+    {% if user.es_socio_gerente or user.es_responsable_compras and not comprobante.liquidacion %}
     <a href="{% url 'acopio:recepcion_rectificar' comprobante.pk %}" class="btn btn-secundario"
       style="color:var(--naranja);" title="Rectificación autorizada de pesaje sin borrado">
       ✏️ Rectificar
@@ -38,7 +38,7 @@
       style="display:inline-flex; align-items:center; gap:6px;">
       Ver Liquidación Oficial &rarr;
     </a>
-    {% else %}
+    {% elif not comprobante.pendiente_revision %}
     <a href="{% url 'acopio:liquidacion_generar' comprobante.id %}" class="btn btn-principal"
       style="display:inline-flex; align-items:center; gap:6px;">
       + Generar Liquidación (P4)
@@ -67,7 +67,25 @@
   <div
     style="background:#f0f9ff; border:1px solid #0284c7; border-radius:6px; padding:10px 14px; margin-bottom:20px; font-size:0.85rem; color:#0369a1;">
     📡 <strong>Contingencia Cachi:</strong> Comprobante registrado en modo local offline y sincronizado exitosamente al
-    servidor central.
+    servidor central. Pesaje registrado en el dispositivo el {{ comprobante.fecha_hora_pesaje|date:"d/m/Y H:i" }}; se aplicó
+    el precio vigente a esa fecha y hora.
+  </div>
+  {% endif %}
+
+  {% if comprobante.pendiente_revision %}
+  <div class="no-imprimir"
+    style="background:#fff3e0; border:1px solid #f59e0b; border-radius:6px; padding:12px 16px; margin-bottom:20px; font-size:0.88rem; color:#78350f;">
+    <strong style="color:#b45309;">Pendiente de revisión: posible carga doble.</strong>
+    Hay otra recepción del mismo productor, con la misma fecha y los mismos kilos. El sistema no las fusiona ni las descarta:
+    el acopiador tiene que revisarlas antes de liquidar.
+    {% if user.es_socio_gerente or user.rol == "acopiador" or user.rol == "responsable_compras" %}
+    <form method="post" action="{% url 'acopio:recepcion_revisar' comprobante.pk %}" style="display:flex; gap:8px; margin-top:10px;">
+      {% csrf_token %}
+      <input type="text" name="nota" required class="input-redondeado" style="flex:1;"
+        placeholder="Resultado de la revisión (ej. 'Son dos entregas distintas del mismo día')">
+      <button type="submit" class="btn btn-secundario">Confirmar revisión</button>
+    </form>
+    {% endif %}
   </div>
   {% endif %}
 

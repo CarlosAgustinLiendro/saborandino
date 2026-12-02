@@ -169,9 +169,13 @@
       <p style="font-size:0.84rem; color:var(--texto-secundario); margin-bottom:12px; line-height:1.45;">
         Si se interrumpe la conexión en la báscula de Cachi, los datos se resguardan localmente con identificador único universal (UUID) y se sincronizan al restablecer la red evitando comprobantes duplicados.
       </p>
+      <p id="pendientes-sync" style="font-size:0.84rem; font-weight:600; color:var(--texto); margin-bottom:12px;"></p>
       <div style="display:flex; gap:8px;">
-        <button type="button" class="btn btn-secundario" style="font-size:0.78rem; padding:6px 10px; width:100%; justify-content:center;" onclick="simularGuardadoOffline()">
-          Simular guardado local (Offline)
+        <button type="button" class="btn btn-secundario" style="font-size:0.78rem; padding:6px 10px; width:100%; justify-content:center;" onclick="guardarSinConexion()">
+          Guardar sin conexión
+        </button>
+        <button type="button" class="btn btn-secundario" style="font-size:0.78rem; padding:6px 10px; width:100%; justify-content:center;" onclick="sincronizarPendientes()">
+          Sincronizar ahora
         </button>
       </div>
     </div>
@@ -229,28 +233,131 @@
     }
   });
 
-  // Simulación de contingencia offline (HU-07)
-  function simularGuardadoOffline() {
-    const uuid = 'loc-' + Math.random().toString(36).substring(2, 11) + '-' + Date.now();
-    const productor = document.getElementById('id_productor')?.selectedOptions[0]?.text || 'Productor';
-    const bruto = document.getElementById('id_kilos_brutos')?.value || '0';
-    const tara = document.getElementById('id_tara')?.value || '0';
-    
-    const registroLocal = {
-      uuid: uuid,
-      productor: productor,
-      bruto: bruto,
-      tara: tara,
-      fecha: new Date().toISOString(),
-      estado: 'Pendiente de sincronizar'
-    };
+  // Contingencia sin conexión en Cachi (HU-07). Cada recepción se guarda en el navegador con un
+  // UUID y la fecha y hora de pesaje del dispositivo; al volver la conexión se envía al servidor,
+  // que no la duplica si ya la recibió (Q4) y le aplica el precio vigente a esa fecha y hora (SR1).
+  const CLAVE_CONTINGENCIA = 'contingencia_acopio_';
 
-    localStorage.setItem('contingencia_acopio_' + uuid, JSON.stringify(registroLocal));
-    document.getElementById('badge-conexion').textContent = 'OFFLINE (Almacenado)';
-    document.getElementById('badge-conexion').style.background = '#FEF3C7';
-    document.getElementById('badge-conexion').style.color = '#92400E';
-
-    alert('Contingencia Cachi:\nRegistro guardado localmente en caché con UUID: ' + uuid + '.\nSe sincronizará automáticamente al detectar conexión al servidor central sin generar duplicados.');
+  function nuevoUUID() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
   }
+
+  function clavesPendientes() {
+    return Object.keys(localStorage).filter(k => k.startsWith(CLAVE_CONTINGENCIA));
+  }
+
+  function mostrarEstadoConexion(texto, fondo, color) {
+    const badge = document.getElementById('badge-conexion');
+    badge.textContent = texto;
+    badge.style.background = fondo;
+    badge.style.color = color;
+  }
+
+  function actualizarPendientes() {
+    const n = clavesPendientes().length;
+    document.getElementById('pendientes-sync').textContent =
+      n ? `Recepciones guardadas sin conexión pendientes de sincronizar: ${n}` : '';
+    if (navigator.onLine) mostrarEstadoConexion('ONLINE', '#EBF5E9', 'var(--verde-principal)');
+    else mostrarEstadoConexion('OFFLINE', '#FEF3C7', '#92400E');
+  }
+
+  function guardarSinConexion() {
+    const form = document.getElementById('form-recepcion');
+    const datos = Object.fromEntries(new FormData(form));
+    delete datos.csrfmiddlewaretoken;
+    if (!datos.productor || !datos.tipo_producto || !datos.campania || !datos.kilos_brutos || !datos.tara) {
+      alert('Completá productor, materia prima, campaña, kilos brutos y tara antes de guardar.');
+      return false;
+    }
+    datos.uuid_local = nuevoUUID();
+    datos.fecha_hora_pesaje = new Date().toISOString();
+    localStorage.setItem(CLAVE_CONTINGENCIA + datos.uuid_local, JSON.stringify(datos));
+    form.reset();
+    recalcularKilosNetos();
+    actualizarPendientes();
+    alert('Recepción guardada en este dispositivo con UUID ' + datos.uuid_local + '. Se sincroniza al volver la conexión.');
+    return true;
+  }
+
+  let sincronizando = false;
+
+  async function sincronizarPendientes() {
+    if (sincronizando) return; // un solo envío a la vez: evita números de comprobante repetidos
+    sincronizando = true;
+    try {
+      await enviarPendientes();
+    } finally {
+      sincronizando = false;
+      actualizarPendientes();
+    }
+  }
+
+  async function enviarPendientes() {
+    const form = document.getElementById('form-recepcion');
+    const token = form.querySelector('[name=csrfmiddlewaretoken]').value;
+    for (const clave of clavesPendientes()) {
+      let datos;
+      try {
+        datos = JSON.parse(localStorage.getItem(clave));
+      } catch (e) {
+        continue; // registro dañado: no bloquea a los demás
+      }
+      const cuerpo = new FormData();
+      Object.entries(datos).forEach(([campo, valor]) => cuerpo.append(campo, valor));
+      cuerpo.append('csrfmiddlewaretoken', token);
+      let respuesta;
+      try {
+        respuesta = await fetch(window.location.pathname, {
+          method: 'POST',
+          body: cuerpo,
+          headers: { 'X-Sincronizacion': '1' },
+          credentials: 'same-origin',
+        });
+      } catch (e) {
+        break; // sigue sin conexión: se reintenta más tarde
+      }
+      const resultado = await respuesta.json().catch(() => null);
+      if (resultado && resultado.ok) {
+        localStorage.removeItem(clave);
+      } else if (resultado && respuesta.status === 400) {
+        alert('Una recepción guardada sin conexión tiene datos inválidos y no se sincronizó: ' + JSON.stringify(resultado.errores));
+      } else {
+        break; // sesión vencida u otro error del servidor: se conserva para reintentar
+      }
+    }
+  }
+
+  // La red de Cachi puede figurar como conectada sin llegar al servidor: se prueba antes de enviar.
+  async function servidorDisponible() {
+    if (!navigator.onLine) return false;
+    const corte = new AbortController();
+    const temporizador = setTimeout(() => corte.abort(), 4000);
+    try {
+      const r = await fetch(window.location.pathname, { method: 'HEAD', cache: 'no-store', signal: corte.signal });
+      return r.ok;
+    } catch (e) {
+      return false;
+    } finally {
+      clearTimeout(temporizador);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('form-recepcion');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (await servidorDisponible()) form.submit();
+      else guardarSinConexion();
+    });
+    window.addEventListener('online', sincronizarPendientes);
+    window.addEventListener('offline', actualizarPendientes);
+    actualizarPendientes();
+    if (navigator.onLine && clavesPendientes().length) sincronizarPendientes();
+  });
 </script>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}{% if instancia %}Editar{% else %}Fijar{% endif %} Precio de Referencia · {{ organizacion_nombre }}{% endblock %}
+{% block title %}{% if instancia %}Actualizar{% else %}Fijar{% endif %} Precio de Referencia · {{ organizacion_nombre }}{% endblock %}
 
 {% block content %}
 <div class="seccion-header">
@@ -11,9 +11,10 @@
       <span style="color:var(--borde);">&bull;</span>
       <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">HU-03 · Socio Gerente</span>
     </div>
-    <h1 class="seccion-titulo">{% if instancia %}Modificar{% else %}Establecer{% endif %} Precio de Referencia</h1>
+    <h1 class="seccion-titulo">{% if instancia %}Actualizar{% else %}Establecer{% endif %} Precio de Referencia</h1>
     <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
       Fijación del valor por kilogramo para liquidar cosechas de productores según materia prima y campaña.
+      El precio rige desde el momento en que se guarda y el anterior queda en el histórico.
     </p>
   </div>
 </div>
