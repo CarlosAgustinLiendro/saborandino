@@ -6,8 +6,13 @@ El acopiador no elige a qué comprobante se aplica.
 """
 
 from collections import deque
+from datetime import timedelta
+from decimal import Decimal
 
-from .models import Anticipo, ComprobanteAcopio, ImputacionAnticipo
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Anticipo, ComprobanteAcopio, ImputacionAnticipo, Liquidacion, registrar_historial, siguiente_numero
 
 
 def asignacion_fifo(comprobante):
@@ -91,3 +96,38 @@ def reajustar_liquidacion(liquidacion):
     liquidacion.total_anticipos = total
     liquidacion.saldo_neto = bruto - total
     liquidacion.save(update_fields=["importe_bruto", "total_anticipos", "saldo_neto"])
+
+
+def emitir_liquidacion(comprobante, usuario, fecha_liquidacion=None):
+    """Emite la liquidación de un comprobante (HU-05).
+
+    Bruto = kilos netos × precio de referencia; descuenta los anticipos que le corresponden por
+    orden FIFO y vence a los 30 días corridos de la recepción. La usan la vista y la carga de datos
+    de demostración, así ambas siguen las mismas reglas.
+    """
+    with transaction.atomic():
+        importe_bruto = comprobante.importe_bruto
+        asignado = asignacion_fifo(comprobante)
+        total_anticipos = sum((importe for _, importe in asignado), Decimal("0.00"))
+        liquidacion = Liquidacion.objects.create(
+            numero=siguiente_numero(Liquidacion, "LIQ-2026"),
+            comprobante=comprobante,
+            fecha_liquidacion=fecha_liquidacion or timezone.now().date(),
+            fecha_vencimiento=comprobante.fecha + timedelta(days=30),
+            importe_bruto=importe_bruto,
+            total_anticipos=total_anticipos,
+            saldo_neto=importe_bruto - total_anticipos,
+            usuario_responsable=usuario,
+            estado="Liquidado",
+        )
+        registrar_imputaciones(liquidacion, asignado)
+        registrar_historial(
+            usuario,
+            "LIQUIDACION_EMITIR",
+            "Liquidaciones",
+            f"Liquidación {liquidacion.numero} emitida para {comprobante.productor.nombre_completo}. "
+            f"Bruto: ${liquidacion.importe_bruto}, Anticipos: ${liquidacion.total_anticipos}, "
+            f"Neto: ${liquidacion.saldo_neto}, Vence: {liquidacion.fecha_vencimiento.strftime('%d/%m/%Y')}",
+            liquidacion.numero,
+        )
+    return liquidacion

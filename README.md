@@ -82,6 +82,14 @@ Abrir en el navegador: [http://localhost:8000](http://localhost:8000)
 | **Administrador** | `carlos` | `SaborAndino2026!` | `liendrocarlosagustin@gmail.com` |
 | **Acopiador** | `operador` | `SaborAndino2026!` | `operador@saborandino.com` |
 | **Responsable de Compras y Acopio** | `compras` | `SaborAndino2026!` | `compras@saborandino.com` |
+| **Socio Gerente** | `rzerpa` | `SaborAndino2026!` | `rzerpa@saborandino.com` |
+| **Acopiador (segundo puesto de Cachi)** | `acopiador2` | `SaborAndino2026!` | `acopiador2@saborandino.com` |
+| **Administración** | `administracion` | `SaborAndino2026!` | `administracion@saborandino.com` |
+
+`crear_datos_iniciales` carga al menos 10 registros por tabla: campañas, materias primas, precios con su histórico,
+recepciones (dos sincronizadas desde Cachi y una rectificada), anticipos, liquidaciones con imputación FIFO y el
+historial de actividades. También deja dos solicitudes de alta pendientes (`julio.cruz` y `silvia.mamani`) para
+mostrar la aprobación, una solicitud rechazada y una cuenta dada de baja. Se puede ejecutar varias veces sin duplicar datos.
 
 ---
 

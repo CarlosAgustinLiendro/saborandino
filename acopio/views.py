@@ -1,5 +1,4 @@
 import csv
-from datetime import timedelta
 from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -27,8 +26,9 @@ from .models import (
     TipoMateriaPrima,
     HistorialActividad,
     registrar_historial,
+    siguiente_numero,
 )
-from .services import asignacion_fifo, reajustar_liquidacion, registrar_imputaciones
+from .services import emitir_liquidacion, reajustar_liquidacion
 
 
 # ==============================================================================
@@ -113,9 +113,7 @@ def recepcion_crear(request):
             comprobante.precio_referencia = precio_ref.precio_por_kg
 
             # Generar número correlativo único (HU-02)
-            ultimo = ComprobanteAcopio.objects.order_by("-id").first()
-            correlativo = (ultimo.id + 1) if ultimo else 1
-            comprobante.numero = f"REC-2026-{correlativo:03d}"
+            comprobante.numero = siguiente_numero(ComprobanteAcopio, "REC-2026")
 
             try:
                 with transaction.atomic():
@@ -289,9 +287,7 @@ def anticipo_crear(request):
         if form.is_valid():
             anticipo = form.save(commit=False)
             anticipo.usuario_registro = request.user
-            ultimo = Anticipo.objects.order_by("-id").first()
-            correlativo = (ultimo.id + 1) if ultimo else 1
-            anticipo.numero = f"ANT-2026-{correlativo:03d}"
+            anticipo.numero = siguiente_numero(Anticipo, "ANT-2026")
             anticipo.save()
 
             registrar_historial(
@@ -354,52 +350,12 @@ def liquidacion_generar(request, comprobante_id):
         )
         return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
 
-    with transaction.atomic():
-        # 1. Calcular importe bruto
-        importe_bruto = comprobante.importe_bruto
-
-        # 2. Anticipos que le corresponden por orden FIFO (sin duplicar)
-        asignado = asignacion_fifo(comprobante)
-        total_anticipos = sum((importe for _, importe in asignado), Decimal("0.00"))
-
-        # 3. Saldo neto a pagar (nunca negativo: lo imputado no supera el bruto)
-        saldo_neto = importe_bruto - total_anticipos
-
-        # 4. Vencimiento a 30 días corridos desde la fecha de recepción (HU-05)
-        fecha_vencimiento = comprobante.fecha + timedelta(days=30)
-
-        ultimo = Liquidacion.objects.order_by("-id").first()
-        correlativo = (ultimo.id + 1) if ultimo else 1
-        num_liq = f"LIQ-2026-{correlativo:03d}"
-
-        liquidacion = Liquidacion.objects.create(
-            numero=num_liq,
-            comprobante=comprobante,
-            fecha_liquidacion=timezone.now().date(),
-            fecha_vencimiento=fecha_vencimiento,
-            importe_bruto=importe_bruto,
-            total_anticipos=total_anticipos,
-            saldo_neto=saldo_neto,
-            usuario_responsable=request.user,
-            estado="Liquidado",
-        )
-
-        # Registrar las imputaciones para no descontar dos veces el mismo importe
-        registrar_imputaciones(liquidacion, asignado)
-
-        registrar_historial(
-            request.user,
-            "LIQUIDACION_EMITIR",
-            "Liquidaciones",
-            f"Liquidación {liquidacion.numero} emitida para {comprobante.productor.nombre_completo}. Bruto: ${liquidacion.importe_bruto}, Anticipos: ${liquidacion.total_anticipos}, Neto: ${liquidacion.saldo_neto}, Vence: {fecha_vencimiento.strftime('%d/%m/%Y')}",
-            liquidacion.numero,
-        )
-
-        messages.success(
-            request,
-            f"Liquidación {liquidacion.numero} generada con vencimiento el {fecha_vencimiento.strftime('%d/%m/%Y')}.",
-        )
-        return redirect("acopio:liquidacion_detalle", pk=liquidacion.pk)
+    liquidacion = emitir_liquidacion(comprobante, request.user)
+    messages.success(
+        request,
+        f"Liquidación {liquidacion.numero} generada con vencimiento el {liquidacion.fecha_vencimiento.strftime('%d/%m/%Y')}.",
+    )
+    return redirect("acopio:liquidacion_detalle", pk=liquidacion.pk)
 
 
 @login_required

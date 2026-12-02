@@ -309,6 +309,15 @@ class HistorialActividad(models.Model):
         return f"[{self.fecha_hora.strftime('%d/%m/%Y %H:%M')}] {self.usuario}: {self.accion}"
 
 
+def siguiente_numero(modelo, prefijo):
+    """Próximo número correlativo (prefijo-XXX) que todavía no está usado."""
+    ultimo = modelo.objects.order_by("-id").first()
+    correlativo = (ultimo.id + 1) if ultimo else 1
+    while modelo.objects.filter(numero=f"{prefijo}-{correlativo:03d}").exists():
+        correlativo += 1
+    return f"{prefijo}-{correlativo:03d}"
+
+
 def registrar_historial(usuario, accion, modulo, descripcion, comprobante_relacionado=""):
     try:
         return HistorialActividad.objects.create(

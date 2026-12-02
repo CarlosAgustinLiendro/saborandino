@@ -1,140 +1,118 @@
-from datetime import date, datetime, timedelta
+import uuid
+from datetime import date, datetime, time
 from decimal import Decimal
+
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
-from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
-from catalogo.models import Categoria, Producto
+
 from acopio.models import (
-    Productor,
-    Campania,
-    TipoMateriaPrima,
-    PrecioReferencia,
-    ComprobanteAcopio,
     Anticipo,
-    ImputacionAnticipo,
-    Liquidacion,
+    Campania,
+    ComprobanteAcopio,
+    HistorialActividad,
+    PrecioReferencia,
+    Productor,
+    TipoMateriaPrima,
+    registrar_historial,
+    siguiente_numero,
 )
+from acopio.services import emitir_liquidacion
+
+CLAVE = "SaborAndino2026!"
+
+
+def momento(dia, hora=9, minuto=0):
+    return timezone.make_aware(datetime.combine(dia, time(hora, minuto)))
 
 
 class Command(BaseCommand):
-    help = "Crea los usuarios iniciales, carga el catálogo y los datos de Acopio (productores, campañas, precios, recepciones y liquidaciones)."
+    help = (
+        "Crea los usuarios iniciales, carga el catálogo y los datos de Acopio de demostración "
+        "(al menos 10 registros por tabla). Se puede ejecutar varias veces: no duplica registros."
+    )
 
+    @transaction.atomic
     def handle(self, *args, **options):
-        User = get_user_model()
-        admin_user, created = User.objects.get_or_create(
-            username="carlos",
-            defaults={
-                "email": "liendrocarlosagustin@gmail.com",
-                "first_name": "Carlos Agustín",
-                "last_name": "Liendro",
-                "avatar": "hombre",
-                "is_superuser": True,
-                "is_staff": True,
-                "is_active": True,
-                "estado": "aprobado",
-            },
-        )
-        if created:
-            admin_user.set_password("SaborAndino2026!")
-            admin_user.save()
-            self.stdout.write(self.style.SUCCESS("Administrador 'carlos' creado con éxito."))
-        else:
-            self.stdout.write("El usuario 'carlos' ya existe.")
-
-        operador_user, op_created = User.objects.get_or_create(
-            username="operador",
-            defaults={
-                "email": "operador@saborandino.com",
-                "first_name": "María",
-                "last_name": "González",
-                "avatar": "mujer",
-                "is_superuser": False,
-                "is_staff": False,
-                "is_active": True,
-                "estado": "aprobado",
-                "rol": "acopiador",
-            },
-        )
-        if op_created:
-            operador_user.set_password("SaborAndino2026!")
-            operador_user.save()
-            self.stdout.write(self.style.SUCCESS("Operador 'operador' creado con éxito."))
-
-        # Responsable de Compras y Acopio: rectifica comprobantes y da de alta a los acopiadores (Q3, Q5)
-        compras_user, compras_created = User.objects.get_or_create(
-            username="compras",
-            defaults={
-                "email": "compras@saborandino.com",
-                "first_name": "Responsable",
-                "last_name": "de Compras",
-                "avatar": "neutral",
-                "is_superuser": False,
-                "is_staff": False,
-                "is_active": True,
-                "estado": "aprobado",
-                "rol": "responsable_compras",
-            },
-        )
-        if compras_created:
-            compras_user.set_password("SaborAndino2026!")
-            compras_user.save()
-            self.stdout.write(self.style.SUCCESS("Responsable de Compras 'compras' creado con éxito."))
-
+        usuarios = self.crear_usuarios()
         call_command("cargar_demo", usuario="carlos")
+        campania_2026 = self.crear_campanias()
+        materias = self.crear_materias()
+        productores = self.crear_productores()
+        self.cargar_campania_2026(usuarios, campania_2026, materias, productores)
+        self.stdout.write(self.style.SUCCESS(
+            "Usuarios, productores, campañas, precios, recepciones, anticipos y liquidaciones cargados correctamente."
+        ))
 
-        # ======================================================================
-        # POBREZA / SEMILLERO DE ACOPIO Y LIQUIDACIÓN (GRUPO 7 - P2 Y P4)
-        # ======================================================================
-        # 1. Campañas
+    # ------------------------------------------------------------------
+    # Usuarios: los cuatro perfiles, las dos cuentas de acopiador de Cachi (Q5)
+    # y solicitudes de alta para mostrar la aprobación.
+    # ------------------------------------------------------------------
+    def crear_usuarios(self):
+        User = get_user_model()
+        cuentas = [
+            ("carlos", "liendrocarlosagustin@gmail.com", "Carlos Agustín", "Liendro", "hombre", "socio_gerente",
+             {"is_superuser": True, "is_staff": True}),
+            ("operador", "operador@saborandino.com", "María", "González", "mujer", "acopiador", {}),
+            ("compras", "compras@saborandino.com", "Responsable", "de Compras", "neutral", "responsable_compras", {}),
+            ("rzerpa", "rzerpa@saborandino.com", "Roberto", "Zerpa", "hombre", "socio_gerente", {}),
+            ("acopiador2", "acopiador2@saborandino.com", "Ramón", "Tolaba", "hombre", "acopiador", {}),
+            ("administracion", "administracion@saborandino.com", "Lucía", "Cardozo", "mujer", "administracion", {}),
+            # Solicitudes de alta todavía sin resolver (personal temporario de la campaña)
+            ("julio.cruz", "julio.cruz@saborandino.com", "Julio", "Cruz", "hombre", "acopiador",
+             {"is_active": False, "estado": "pendiente"}),
+            ("silvia.mamani", "silvia.mamani@saborandino.com", "Silvia", "Mamaní", "mujer", "acopiador",
+             {"is_active": False, "estado": "pendiente"}),
+            # Solicitud rechazada y cuenta dada de baja: no pueden ingresar (HU-08)
+            ("pedro.vilte", "pedro.vilte@saborandino.com", "Pedro", "Vilte", "hombre", "acopiador",
+             {"is_active": False, "estado": "rechazado"}),
+            ("nestor.guanuco", "nestor.guanuco@saborandino.com", "Néstor", "Guanuco", "hombre", "acopiador",
+             {"is_active": False}),
+        ]
+        usuarios = {}
+        for username, email, nombre, apellido, avatar, rol, extra in cuentas:
+            defaults = {
+                "email": email, "first_name": nombre, "last_name": apellido, "avatar": avatar, "rol": rol,
+                "is_superuser": False, "is_staff": False, "is_active": True, "estado": "aprobado",
+            }
+            defaults.update(extra)
+            usuario = User.objects.filter(Q(username=username) | Q(email__iexact=email)).first()
+            if usuario is None:
+                usuario = User(username=username, **defaults)
+                usuario.set_password(CLAVE)
+                usuario.save()
+                self.stdout.write(self.style.SUCCESS(f"Usuario '{username}' creado."))
+            usuarios[username] = usuario
+        return usuarios
+
+    def crear_campanias(self):
+        Campania.objects.get_or_create(
+            nombre="Campaña Cosecha 2025",
+            defaults={"fecha_inicio": date(2025, 1, 10), "fecha_fin": date(2025, 6, 25), "activa": False},
+        )
+        for anio in range(2017, 2025):
+            Campania.objects.get_or_create(
+                nombre=f"Campaña Cosecha {anio}",
+                defaults={"fecha_inicio": date(anio, 1, 10), "fecha_fin": date(anio, 6, 25), "activa": False},
+            )
         campania_2026, _ = Campania.objects.get_or_create(
             nombre="Campaña Pimiento y Especias 2026",
             defaults={"fecha_inicio": date(2026, 1, 15), "fecha_fin": date(2026, 6, 30), "activa": True},
         )
-        campania_2025, _ = Campania.objects.get_or_create(
-            nombre="Campaña Cosecha 2025",
-            defaults={"fecha_inicio": date(2025, 1, 10), "fecha_fin": date(2025, 6, 25), "activa": False},
-        )
+        return campania_2026
 
-        # 2. Tipos de Materia Prima
-        materias = [
-            "Pimiento para pimentón",
-            "Comino criollo",
-            "Orégano de altura",
-            "Anís estrellado y dulce",
-            "Ají seco calchaquí",
-            "Páprika dulce",
+    def crear_materias(self):
+        nombres = [
+            "Pimiento para pimentón", "Comino criollo", "Orégano de altura", "Anís estrellado y dulce",
+            "Ají seco calchaquí", "Páprika dulce", "Ají cayena", "Coriandro en grano", "Peperina", "Romero",
         ]
-        materia_objs = {}
-        for m in materias:
-            obj, _ = TipoMateriaPrima.objects.get_or_create(nombre=m)
-            materia_objs[m] = obj
+        return {n: TipoMateriaPrima.objects.get_or_create(nombre=n)[0] for n in nombres}
 
-        # 3. Precios de Referencia (HU-03 fijados por Socio Gerente)
-        precios_config = [
-            ("Pimiento para pimentón", Decimal("2850.00")),
-            ("Comino criollo", Decimal("4200.00")),
-            ("Orégano de altura", Decimal("3600.00")),
-            ("Anís estrellado y dulce", Decimal("4800.00")),
-            ("Ají seco calchaquí", Decimal("3100.00")),
-            ("Páprika dulce", Decimal("3300.00")),
-        ]
-        # Vigentes desde el inicio de la campaña; los cambios posteriores se agregan al histórico (Q2)
-        inicio_campania = timezone.make_aware(datetime(2026, 1, 15, 8, 0))
-        for m_nombre, precio in precios_config:
-            if not PrecioReferencia.objects.filter(
-                tipo_producto=materia_objs[m_nombre], campania=campania_2026
-            ).exists():
-                PrecioReferencia.objects.create(
-                    tipo_producto=materia_objs[m_nombre],
-                    campania=campania_2026,
-                    precio_por_kg=precio,
-                    vigente_desde=inicio_campania,
-                    fijado_por=admin_user,
-                )
-
-        # 4. Padrón de 47 Productores de los Valles Calchaquíes
-        productores_nombres = [
+    def crear_productores(self):
+        padron = [
             ("Finca Las Pailas (Familia Alancay)", "20-14285940-3", "Cachi, Salta", "+54 9 3868 49-1020"),
             ("Cooperativa Agropecuaria Calchaquí", "30-71124589-4", "San Carlos, Salta", "+54 9 3868 49-2045"),
             ("Productores Unidos de Molinos", "30-68954120-7", "Molinos, Salta", "+54 9 3868 49-3011"),
@@ -183,119 +161,197 @@ class Command(BaseCommand):
             ("Finca El Trébol (Crisanto Alancay)", "20-20895412-8", "Cachi, Salta", "+54 9 3868 49-1990"),
             ("Sociedad Agrícola Calchaquí", "30-65894123-6", "San Carlos, Salta", "+54 9 3868 49-2590"),
         ]
-
-        for nombre, cuit, loc, tel in productores_nombres:
-            Productor.objects.get_or_create(
+        productores = {}
+        for nombre, cuit, localidad, telefono in padron:
+            productores[nombre], _ = Productor.objects.get_or_create(
                 nombre_completo=nombre,
-                defaults={"cuit": cuit, "localidad": loc, "telefono": tel, "activo": True},
+                defaults={"cuit": cuit, "localidad": localidad, "telefono": telefono, "activo": True},
+            )
+        return productores
+
+    # ------------------------------------------------------------------
+    # Campaña 2026: precios, recepciones, anticipos y liquidaciones en orden de fecha,
+    # para que la imputación FIFO vea solo lo que existía en cada momento. En una base que ya
+    # tiene comprobantes o anticipos pendientes de estos productores, los importes imputados
+    # pueden diferir de los de una base nueva: la regla FIFO se aplica igual.
+    # ------------------------------------------------------------------
+    def cargar_campania_2026(self, usuarios, campania, materias, productores):
+        gerente, compras, admin = usuarios["rzerpa"], usuarios["compras"], usuarios["administracion"]
+        acop1, acop2 = usuarios["operador"], usuarios["acopiador2"]
+        p = productores
+        p1 = p["Finca Las Pailas (Familia Alancay)"]
+        p2 = p["Cooperativa Agropecuaria Calchaquí"]
+        p3 = p["Productores Unidos de Molinos"]
+        p4 = p["Finca La Poma Alta (Marcos Choque)"]
+        p5 = p["Asociación de Pequeños Productores Seclantás"]
+        p6 = p["Establecimiento El Chañar (Héctor Guitián)"]
+        p7 = p["Agro San José (Faustino Mamaní)"]
+        p8 = p["Finca Buena Vista (Valeriano Flores)"]
+        m = materias
+
+        # Precios vigentes desde el inicio de la campaña y dos cambios durante la campaña (Q2)
+        precios_base = [
+            ("Pimiento para pimentón", "2850.00"), ("Comino criollo", "4200.00"), ("Orégano de altura", "3600.00"),
+            ("Anís estrellado y dulce", "4800.00"), ("Ají seco calchaquí", "3100.00"), ("Páprika dulce", "3300.00"),
+            ("Ají cayena", "3400.00"), ("Coriandro en grano", "2600.00"), ("Peperina", "3900.00"),
+            ("Romero", "2400.00"),
+        ]
+        eventos = [(momento(date(2026, 1, 15), 8), "precio", (n, v, True)) for n, v in precios_base]
+        eventos += [
+            (momento(date(2026, 4, 1), 8), "precio", ("Pimiento para pimentón", "3000.00", False)),
+            (momento(date(2026, 4, 15), 8), "precio", ("Ají seco calchaquí", "3250.00", False)),
+        ]
+
+        # Recepciones: (fecha, productor, materia, bruto, tara, humedad, acopiador, extra)
+        recepciones = [
+            (date(2026, 2, 18), p1, "Pimiento para pimentón", "3450.00", "1200.00", "12.50", acop1,
+             {"procedencia": "Cachi, Salta", "observaciones": "Cargamento en bolsas de arpillera en óptimas condiciones."}),
+            (date(2026, 2, 25), p2, "Comino criollo", "2100.00", "950.00", "10.80", acop1,
+             {"procedencia": "San Carlos, Salta", "observaciones": "Comino criollo seleccionado primera calidad."}),
+            (date(2026, 3, 2), p3, "Orégano de altura", "1800.00", "850.00", "9.50", acop1,
+             {"procedencia": "Molinos, Salta", "observaciones": "Orégano en hoja seca despalillada."}),
+            (date(2026, 3, 5), p4, "Ají seco calchaquí", "1650.00", "420.00", "11.20", acop2, {}),
+            (date(2026, 3, 9), p5, "Pimiento para pimentón", "2900.00", "880.00", "12.00", acop1, {}),
+            (date(2026, 3, 12), p1, "Páprika dulce", "1320.00", "360.00", "10.50", acop2, {}),
+            (date(2026, 3, 16), p6, "Anís estrellado y dulce", "780.00", "190.00", "9.00", acop1, {}),
+            (date(2026, 3, 20), p7, "Pimiento para pimentón", "3100.00", "950.00", "12.80", acop2, {}),
+            (date(2026, 3, 24), p8, "Ají cayena", "1180.00", "310.00", "11.00", acop1, {"rectificar": "340.00"}),
+            (date(2026, 3, 27), p2, "Coriandro en grano", "1460.00", "400.00", "8.50", acop2, {}),
+            (date(2026, 4, 2), p5, "Peperina", "640.00", "150.00", "10.00", acop1, {"offline": True}),
+            (date(2026, 4, 6), p3, "Pimiento para pimentón", "2750.00", "820.00", "12.20", acop2, {}),
+            (date(2026, 4, 20), p4, "Ají seco calchaquí", "1590.00", "400.00", "11.50", acop1, {"offline": True}),
+            (date(2026, 4, 24), p6, "Romero", "720.00", "170.00", "9.80", acop2, {}),
+        ]
+        for i, (dia, prod, materia, bruto, tara, humedad, acop, extra) in enumerate(recepciones):
+            eventos.append((momento(dia, 8, 30 + i), "recepcion", (dia, prod, materia, bruto, tara, humedad, acop, extra)))
+
+        # Anticipos en efectivo: (fecha, productor, importe, autorizante, motivo)
+        socio = "Roberto Zerpa (Socio Gerente)"
+        resp = "Responsable de Compras y Acopio"
+        anticipos = [
+            (date(2026, 2, 10), p1, "350000.00", socio, "Anticipo de flete y jornal de cosecha."),
+            (date(2026, 2, 20), p2, "500000.00", socio, "Adelanto en efectivo para acopio de comino criollo."),
+            (date(2026, 2, 27), p3, "400000.00", resp, "Adelanto para la cosecha de orégano."),
+            (date(2026, 3, 1), p4, "600000.00", resp, "Flete desde La Poma."),
+            (date(2026, 3, 3), p5, "6200000.00", socio, "Adelanto de campaña para los socios de la asociación."),
+            (date(2026, 3, 8), p1, "450000.00", resp, "Jornales de cosecha de páprika."),
+            (date(2026, 3, 14), p6, "300000.00", resp, "Adelanto para el secado del anís."),
+            (date(2026, 3, 18), p7, "1200000.00", socio, "Flete y bolsas de arpillera."),
+            (date(2026, 3, 22), p8, "250000.00", resp, "Adelanto para la cosecha de ají cayena."),
+            (date(2026, 3, 25), p2, "700000.00", resp, "Adelanto para la trilla del coriandro."),
+            (date(2026, 4, 22), p6, "200000.00", resp, "Adelanto para la cosecha de romero."),
+        ]
+        for dia, prod, importe, autoriza, motivo in anticipos:
+            eventos.append((momento(dia, 11), "anticipo", (dia, prod, importe, autoriza, motivo)))
+
+        # Liquidaciones (Administración, unos días después de cada recepción). Las tres últimas
+        # recepciones quedan pendientes; el anticipo de $6.200.000 se reparte entre dos comprobantes.
+        liquidaciones = [
+            (date(2026, 2, 19), p1, "Pimiento para pimentón", date(2026, 2, 18)),
+            (date(2026, 3, 2), p2, "Comino criollo", date(2026, 2, 25)),
+            (date(2026, 3, 6), p3, "Orégano de altura", date(2026, 3, 2)),
+            (date(2026, 3, 10), p4, "Ají seco calchaquí", date(2026, 3, 5)),
+            (date(2026, 3, 13), p5, "Pimiento para pimentón", date(2026, 3, 9)),
+            (date(2026, 3, 17), p1, "Páprika dulce", date(2026, 3, 12)),
+            (date(2026, 3, 20), p6, "Anís estrellado y dulce", date(2026, 3, 16)),
+            (date(2026, 3, 25), p7, "Pimiento para pimentón", date(2026, 3, 20)),
+            (date(2026, 3, 30), p8, "Ají cayena", date(2026, 3, 24)),
+            (date(2026, 4, 1), p2, "Coriandro en grano", date(2026, 3, 27)),
+            (date(2026, 4, 7), p5, "Peperina", date(2026, 4, 2)),
+        ]
+        for dia, prod, materia, recepcion in liquidaciones:
+            eventos.append((momento(dia, 16), "liquidacion", (dia, prod, materia, recepcion)))
+
+        for cuando, tipo, datos in sorted(eventos, key=lambda e: e[0]):
+            if tipo == "precio":
+                self.precio(campania, m[datos[0]], Decimal(datos[1]), cuando, datos[2], gerente)
+            elif tipo == "recepcion":
+                self.recepcion(campania, m, cuando, compras, *datos)
+            elif tipo == "anticipo":
+                self.anticipo(cuando, compras, *datos)
+            else:
+                self.liquidacion(campania, m, cuando, admin, *datos)
+
+    def historial(self, usuario, accion, modulo, descripcion, referencia, cuando):
+        evento = registrar_historial(usuario, accion, modulo, descripcion, referencia)
+        HistorialActividad.objects.filter(pk=evento.pk).update(fecha_hora=cuando)
+
+    def precio(self, campania, materia, valor, cuando, es_base, gerente):
+        existentes = PrecioReferencia.objects.filter(tipo_producto=materia, campania=campania)
+        ya_cargado = existentes.filter(vigente_desde__lte=cuando) if es_base else existentes.filter(
+            precio_por_kg=valor, vigente_desde=cuando
+        )
+        if ya_cargado.exists():
+            return
+        PrecioReferencia.objects.create(
+            tipo_producto=materia, campania=campania, precio_por_kg=valor, vigente_desde=cuando, fijado_por=gerente
+        )
+        self.historial(
+            gerente, "PRECIO_MODIFICAR", "Precios de Referencia",
+            f"Precio de referencia fijado para {materia.nombre} ({campania.nombre}): ${valor}/kg, "
+            f"vigente desde {timezone.localtime(cuando).strftime('%d/%m/%Y %H:%M')}",
+            f"{materia.nombre} - {campania.nombre}", cuando,
+        )
+
+    def recepcion(self, campania, materias, cuando, compras, dia, prod, materia, bruto, tara, humedad, acop, extra):
+        tipo = materias[materia]
+        if ComprobanteAcopio.objects.filter(productor=prod, tipo_producto=tipo, campania=campania, fecha=dia).exists():
+            return
+        precio = PrecioReferencia.vigente(tipo, campania, cuando)
+        numero = siguiente_numero(ComprobanteAcopio, "REC-2026")
+        offline = extra.get("offline", False)
+        tara_cargada = extra.get("rectificar", tara)
+        comprobante = ComprobanteAcopio.objects.create(
+            numero=numero, productor=prod, tipo_producto=tipo, campania=campania, fecha=dia,
+            procedencia=extra.get("procedencia", prod.localidad), kilos_brutos=Decimal(bruto),
+            tara=Decimal(tara_cargada), porcentaje_humedad=Decimal(humedad), precio_referencia=precio.precio_por_kg,
+            usuario_responsable=acop, observaciones=extra.get("observaciones", ""), fecha_hora_pesaje=cuando,
+            origen_offline=offline,
+            uuid_local=uuid.uuid5(uuid.NAMESPACE_URL, f"saborandino/demo/{numero}") if offline else None,
+        )
+        self.historial(
+            acop, "RECEPCION_CREAR", "Recepción y Pesaje",
+            f"Comprobante {numero} emitido para {prod.nombre_completo} ({comprobante.kilos_netos} kg de {tipo.nombre})"
+            + (" · sincronizado desde Cachi" if offline else ""),
+            numero, cuando,
+        )
+        if "rectificar" in extra:
+            antes = f"Tara: {comprobante.tara} kg, Netos: {comprobante.kilos_netos} kg"
+            comprobante.tara = Decimal(tara)
+            comprobante.rectificado = True
+            comprobante.motivo_rectificacion = (
+                "Tara de cajones mal cargada en la báscula; se corrigió con la planilla de envases."
+            )
+            comprobante.save()
+            self.historial(
+                compras, "RECEPCION_RECTIFICAR", "Recepción y Pesaje",
+                f"Rectificación de comprobante {numero}. Motivo: {comprobante.motivo_rectificacion} "
+                f"Antes: [{antes}] -> Ahora: [Tara: {comprobante.tara} kg, Netos: {comprobante.kilos_netos} kg]",
+                numero, cuando.replace(hour=12),
             )
 
-        # 5. Generar Recepciones, Anticipos y Liquidaciones de demostración
-        p1 = Productor.objects.get(nombre_completo="Finca Las Pailas (Familia Alancay)")
-        p2 = Productor.objects.get(nombre_completo="Cooperativa Agropecuaria Calchaquí")
-        p3 = Productor.objects.get(nombre_completo="Productores Unidos de Molinos")
-
-        # Anticipo previo para Finca Las Pailas (HU-04)
-        ant1, _ = Anticipo.objects.get_or_create(
-            numero="ANT-2026-001",
-            defaults={
-                "productor": p1,
-                "fecha": date(2026, 2, 10),
-                "importe": Decimal("350000.00"),
-                "usuario_registro": admin_user,
-                "autorizado_por": "Roberto Zerpa (Socio Gerente)",
-                "imputado": True,
-                "observaciones": "Anticipo de flete y jornal de cosecha.",
-            },
+    def anticipo(self, cuando, compras, dia, prod, importe, autoriza, motivo):
+        if Anticipo.objects.filter(productor=prod, fecha=dia, importe=Decimal(importe)).exists():
+            return
+        numero = siguiente_numero(Anticipo, "ANT-2026")
+        Anticipo.objects.create(
+            numero=numero, productor=prod, fecha=dia, importe=Decimal(importe), usuario_registro=compras,
+            autorizado_por=autoriza, observaciones=motivo,
+        )
+        self.historial(
+            compras, "ANTICIPO_REGISTRAR", "Anticipos",
+            f"Anticipo {numero} por ${importe} registrado para {prod.nombre_completo} (Autorizado por: {autoriza})",
+            numero, cuando,
         )
 
-        # Anticipo pendiente para Cooperativa Calchaquí
-        Anticipo.objects.get_or_create(
-            numero="ANT-2026-002",
-            defaults={
-                "productor": p2,
-                "fecha": date(2026, 2, 20),
-                "importe": Decimal("500000.00"),
-                "usuario_registro": admin_user,
-                "autorizado_por": "Roberto Zerpa (Socio Gerente)",
-                "imputado": False,
-                "observaciones": "Adelanto en efectivo para acopio de comino criollo.",
-            },
-        )
-
-        # Recepción 1 para Finca Las Pailas (HU-01, HU-02)
-        rec1, r1_created = ComprobanteAcopio.objects.get_or_create(
-            numero="REC-2026-001",
-            defaults={
-                "productor": p1,
-                "tipo_producto": materia_objs["Pimiento para pimentón"],
-                "campania": campania_2026,
-                "fecha": date(2026, 2, 18),
-                "procedencia": "Cachi, Salta",
-                "kilos_brutos": Decimal("3450.00"),
-                "tara": Decimal("1200.00"),
-                "kilos_netos": Decimal("2250.00"),
-                "porcentaje_humedad": Decimal("12.50"),
-                "precio_referencia": Decimal("2850.00"),
-                "usuario_responsable": operador_user,
-                "observaciones": "Cargamento en bolsas de arpillera en óptimas condiciones.",
-            },
-        )
-
-        # Liquidación 1 con imputación de anticipo y 30 días de vencimiento (HU-05)
-        if not hasattr(rec1, "liquidacion"):
-            bruto1 = rec1.kilos_netos * rec1.precio_referencia
-            saldo1 = bruto1 - ant1.importe
-            venc1 = rec1.fecha + timedelta(days=30)
-            liq1 = Liquidacion.objects.create(
-                numero="LIQ-2026-001",
-                comprobante=rec1,
-                fecha_liquidacion=date(2026, 2, 19),
-                fecha_vencimiento=venc1,
-                importe_bruto=bruto1,
-                total_anticipos=ant1.importe,
-                saldo_neto=saldo1,
-                usuario_responsable=admin_user,
-                estado="Liquidado",
-            )
-            ImputacionAnticipo.objects.create(liquidacion=liq1, anticipo=ant1, importe=ant1.importe)
-
-        # Recepción 2 para Cooperativa Calchaquí
-        ComprobanteAcopio.objects.get_or_create(
-            numero="REC-2026-002",
-            defaults={
-                "productor": p2,
-                "tipo_producto": materia_objs["Comino criollo"],
-                "campania": campania_2026,
-                "fecha": date(2026, 2, 25),
-                "procedencia": "San Carlos, Salta",
-                "kilos_brutos": Decimal("2100.00"),
-                "tara": Decimal("950.00"),
-                "kilos_netos": Decimal("1150.00"),
-                "porcentaje_humedad": Decimal("10.80"),
-                "precio_referencia": Decimal("4200.00"),
-                "usuario_responsable": operador_user,
-                "observaciones": "Comino criollo seleccionado primera calidad.",
-            },
-        )
-
-        # Recepción 3 para Productores Unidos de Molinos
-        ComprobanteAcopio.objects.get_or_create(
-            numero="REC-2026-003",
-            defaults={
-                "productor": p3,
-                "tipo_producto": materia_objs["Orégano de altura"],
-                "campania": campania_2026,
-                "fecha": date(2026, 3, 2),
-                "procedencia": "Molinos, Salta",
-                "kilos_brutos": Decimal("1800.00"),
-                "tara": Decimal("850.00"),
-                "kilos_netos": Decimal("950.00"),
-                "porcentaje_humedad": Decimal("9.50"),
-                "precio_referencia": Decimal("3600.00"),
-                "usuario_responsable": operador_user,
-                "observaciones": "Orégano en hoja seca despalillada.",
-            },
-        )
-
-        self.stdout.write(self.style.SUCCESS("47 Productores, Campañas, Precios, Recepciones y Liquidaciones cargados correctamente."))
+    def liquidacion(self, campania, materias, cuando, admin, dia, prod, materia, recepcion):
+        comprobante = ComprobanteAcopio.objects.filter(
+            productor=prod, tipo_producto=materias[materia], campania=campania, fecha=recepcion
+        ).first()
+        if comprobante is None or hasattr(comprobante, "liquidacion") or comprobante.pendiente_revision:
+            return
+        liquidacion = emitir_liquidacion(comprobante, admin, fecha_liquidacion=dia)
+        evento = HistorialActividad.objects.filter(
+            accion="LIQUIDACION_EMITIR", comprobante_relacionado=liquidacion.numero
+        ).latest("id")
+        HistorialActividad.objects.filter(pk=evento.pk).update(fecha_hora=cuando)
