@@ -1573,7 +1573,7 @@ select.form-control:focus {
   min-height: 480px;
   color: #fff;
   background:
-    url("../img/paisaje-login.svg") bottom center / 100% auto no-repeat,
+    url("../img/fondos/paisaje-login.svg") bottom center / 100% auto no-repeat,
     linear-gradient(160deg, #3f8a3a 0%, #2a5f27 55%, #1d4a1d 100%);
 }
 
@@ -1673,6 +1673,7 @@ select.form-control:focus {
     padding: 28px 22px;
   }
 }
+
 /* ==========================================================================
    10. PANTALLAS DE PERFIL Y AJUSTES
    ========================================================================== */
