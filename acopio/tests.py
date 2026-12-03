@@ -20,7 +20,7 @@ from .models import (
 User = get_user_model()
 
 
-class AcopioHU1ToHU7Tests(TestCase):
+class AcopioFlujosPrincipalesTests(TestCase):
     def setUp(self):
         self.gerente = User.objects.create_superuser(
             username="gerente_test",
@@ -58,8 +58,8 @@ class AcopioHU1ToHU7Tests(TestCase):
             fijado_por=self.gerente,
         )
 
-    def test_hu01_calculo_kilos_netos_y_validacion_tara(self):
-        """HU-01: Calcula kilos netos (bruto - tara) y valida que bruto > tara."""
+    def test_calculo_kilos_netos_y_validacion_tara(self):
+        """Calcula kilos netos (bruto - tara) y valida que bruto > tara."""
         comprobante = ComprobanteAcopio(
             numero="REC-2026-TEST1",
             productor=self.productor,
@@ -92,8 +92,8 @@ class AcopioHU1ToHU7Tests(TestCase):
         with self.assertRaises(ValidationError):
             comprobante_invalido.full_clean()
 
-    def test_hu02_emision_comprobante_humedad_y_detalle(self):
-        """HU-02: Humedad en rango 0-100%, vista de comprobante imprimible."""
+    def test_emision_comprobante_humedad_y_detalle(self):
+        """Humedad en rango 0-100%, vista de comprobante imprimible."""
         client = Client(SERVER_NAME="localhost")
         client.force_login(self.acopiador)
 
@@ -123,8 +123,8 @@ class AcopioHU1ToHU7Tests(TestCase):
         self.assertContains(resp_detalle, "REC-2026-001")
         self.assertContains(resp_detalle, "2500")
 
-    def test_hu03_precios_referencia_restringido_a_socio_gerente(self):
-        """HU-03: Solo el Socio Gerente (superuser) puede fijar o modificar precios."""
+    def test_precios_referencia_restringido_a_socio_gerente(self):
+        """Solo el Socio Gerente (superuser) puede fijar o modificar precios."""
         client_acopiador = Client(SERVER_NAME="localhost")
         client_acopiador.force_login(self.acopiador)
         resp_denegado = client_acopiador.get(reverse("acopio:precio_crear"))
@@ -153,8 +153,8 @@ class AcopioHU1ToHU7Tests(TestCase):
         vigente = PrecioReferencia.vigente(self.tipo_producto, self.campania)
         self.assertEqual(vigente.precio_por_kg, Decimal("3200.00"))
 
-    def test_hu04_registro_anticipo_y_validacion_importe(self):
-        """HU-04: Registro de anticipo en efectivo con rechazo de importes <= 0."""
+    def test_registro_anticipo_y_validacion_importe(self):
+        """Registro de anticipo en efectivo con rechazo de importes <= 0."""
         client = Client(SERVER_NAME="localhost")
         client.force_login(self.gerente)
 
@@ -186,9 +186,9 @@ class AcopioHU1ToHU7Tests(TestCase):
         self.assertEqual(anticipo.importe, Decimal("150000.00"))
         self.assertFalse(anticipo.imputado)
 
-    def test_hu05_liquidacion_saldo_vencimiento_30_dias_y_sin_duplicar(self):
+    def test_liquidacion_saldo_vencimiento_30_dias_y_sin_duplicar(self):
         """
-        HU-05: Liquidación calcula bruto, descuenta anticipos sin duplicar,
+        Liquidación calcula bruto, descuenta anticipos sin duplicar,
         establece vencimiento a 30 días corridos e incluye aclaración fiscal.
         """
         # Crear anticipo de $ 100.000
@@ -872,7 +872,7 @@ class RespuestasProductOwnerTests(TestCase):
         self.assertEqual(self.cliente(self.compras).get(url).status_code, 403)
         self.assertEqual(self.cliente(self.gerente).get(url).status_code, 200)
 
-    def test_hu08_permisos_por_rol_para_fijar_precios(self):
+    def test_permisos_por_rol_para_fijar_precios(self):
         socio = User.objects.create_user(
             username="socio_po", email="socio_po@saborandino.com", password="SocioPassword2026!",
             is_active=True, estado="aprobado", rol="socio_gerente",

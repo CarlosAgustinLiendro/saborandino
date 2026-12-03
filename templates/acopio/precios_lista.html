@@ -9,7 +9,7 @@
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
       <a href="{% url 'inicio:home' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al inicio</a>
       <span style="color:var(--borde);">&bull;</span>
-      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">HU-03 · Fijación de Precios</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Fijación de Precios</span>
     </div>
     <h1 class="seccion-titulo">Precios de Referencia por Campaña</h1>
     <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
@@ -31,11 +31,11 @@
 {% if not es_gerente %}
 <div class="aviso-toast" style="background:var(--fondo-superficie); border-left:4px solid var(--naranja); margin-bottom:24px; padding:14px 18px;">
   <strong style="color:var(--texto);">Permisos de Gerencia:</strong>
-  Estás consultando los precios en modo lectura. Por regla de negocio (HU-03), únicamente el Socio Gerente puede establecer o modificar los valores por kilo de campaña.
+  Estás consultando los precios en modo lectura. Por regla de negocio, únicamente el Socio Gerente puede establecer o modificar los valores por kilo de campaña.
 </div>
 {% endif %}
 
-<!-- Tabla de Precios (HU-03) -->
+<!-- Tabla de Precios -->
 <div class="panel-contenedor" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); overflow:hidden; box-shadow:var(--sombra-sm);">
   <div style="padding:18px 22px; border-bottom:1px solid var(--borde); display:flex; justify-content:space-between; align-items:center;">
     <h3 style="font-size:1.15rem; font-weight:700; margin:0; color:var(--texto);">

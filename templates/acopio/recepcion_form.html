@@ -183,7 +183,7 @@
 </div>
 
 <script>
-  // Cálculo de Kilos Netos en Tiempo Real (HU-01)
+  // Cálculo de Kilos Netos en Tiempo Real
   function recalcularKilosNetos() {
     const inputBruto = document.getElementById('id_kilos_brutos');
     const inputTara = document.getElementById('id_tara');
@@ -233,7 +233,7 @@
     }
   });
 
-  // Contingencia sin conexión en Cachi (HU-07). Cada recepción se guarda en el navegador con un
+  // Contingencia sin conexión en Cachi. Cada recepción se guarda en el navegador con un
   // UUID y la fecha y hora de pesaje del dispositivo; al volver la conexión se envía al servidor,
   // que no la duplica si ya la recibió (Q4) y le aplica el precio vigente a esa fecha y hora (SR1).
   const CLAVE_CONTINGENCIA = 'contingencia_acopio_';

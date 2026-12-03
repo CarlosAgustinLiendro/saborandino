@@ -99,7 +99,7 @@ def reajustar_liquidacion(liquidacion):
 
 
 def emitir_liquidacion(comprobante, usuario, fecha_liquidacion=None):
-    """Emite la liquidación de un comprobante (HU-05).
+    """Emite la liquidación de un comprobante.
 
     Bruto = kilos netos × precio de referencia; descuenta los anticipos que le corresponden por
     orden FIFO y vence a los 30 días corridos de la recepción. La usan la vista y la carga de datos

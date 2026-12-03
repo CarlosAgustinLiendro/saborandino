@@ -32,12 +32,12 @@ from .services import emitir_liquidacion, reajustar_liquidacion
 
 
 # ==============================================================================
-# PROCESO 2: RECEPCIÓN Y PESAJE (Cachi) - HU-01, HU-02, HU-06, HU-07
+# PROCESO 2: RECEPCIÓN Y PESAJE (Cachi)
 # ==============================================================================
 
 @login_required
 def recepciones_lista(request):
-    """Consulta de comprobantes de acopio con filtros por productor, fecha y campaña (HU-06)."""
+    """Consulta de comprobantes de acopio con filtros por productor, fecha y campaña."""
     qs = ComprobanteAcopio.objects.select_related(
         "productor", "tipo_producto", "campania", "usuario_responsable"
     ).all()
@@ -73,10 +73,10 @@ def recepciones_lista(request):
 
 @login_required
 def recepcion_crear(request):
-    """Carga de pesaje, cálculo de kilos netos y emisión de comprobante (HU-01, HU-02).
+    """Carga de pesaje, cálculo de kilos netos y emisión de comprobante.
 
     También recibe las recepciones guardadas sin conexión en Cachi cuando el navegador las
-    sincroniza (cabecera X-Sincronizacion, HU-07): el UUID local evita duplicarlas (Q4) y el
+    sincroniza (cabecera X-Sincronizacion): el UUID local evita duplicarlas (Q4) y el
     precio aplicado es el vigente a la fecha y hora de pesaje del dispositivo (respuesta SR1).
     """
     sincronizacion = request.headers.get("X-Sincronizacion") == "1"
@@ -97,7 +97,7 @@ def recepcion_crear(request):
             pesaje = form.cleaned_data.get("fecha_hora_pesaje") if sincronizacion else None
             comprobante.fecha_hora_pesaje = min(pesaje, ahora) if pesaje else ahora
 
-            # Precio de referencia vigente al momento del pesaje (HU-03, SR1)
+            # Precio de referencia vigente al momento del pesaje (SR1)
             precio_ref = PrecioReferencia.vigente(
                 comprobante.tipo_producto, comprobante.campania, comprobante.fecha_hora_pesaje
             )
@@ -112,7 +112,7 @@ def recepcion_crear(request):
                 return render(request, "acopio/recepcion_form.html", {"form": form})
             comprobante.precio_referencia = precio_ref.precio_por_kg
 
-            # Generar número correlativo único (HU-02)
+            # Generar número correlativo único
             comprobante.numero = siguiente_numero(ComprobanteAcopio, "REC-2026")
 
             try:
@@ -175,7 +175,7 @@ def _recepcion_ya_registrada(request, comprobante, sincronizacion):
 
 @login_required
 def recepcion_detalle(request, pk):
-    """Visualización e impresión de comprobante oficial de acopio (HU-02)."""
+    """Visualización e impresión de comprobante oficial de acopio."""
     comprobante = get_object_or_404(
         ComprobanteAcopio.objects.select_related(
             "productor", "tipo_producto", "campania", "usuario_responsable"
@@ -258,12 +258,12 @@ def recepcion_rectificar(request, pk):
 
 
 # ==============================================================================
-# PROCESO 4: ANTICIPOS EN EFECTIVO (HU-04)
+# PROCESO 4: ANTICIPOS EN EFECTIVO
 # ==============================================================================
 
 @login_required
 def anticipos_lista(request):
-    """Consulta de anticipos registrados por productor y estado de imputación (HU-04)."""
+    """Consulta de anticipos registrados por productor y estado de imputación."""
     qs = Anticipo.objects.select_related("productor", "usuario_registro").all()
     q = request.GET.get("q", "").strip()
     if q:
@@ -281,7 +281,7 @@ def anticipos_lista(request):
 
 @login_required
 def anticipo_crear(request):
-    """Registro de anticipo en efectivo a productor (HU-04)."""
+    """Registro de anticipo en efectivo a productor."""
     if request.method == "POST":
         form = AnticipoForm(request.POST)
         if form.is_valid():
@@ -314,7 +314,7 @@ def anticipo_crear(request):
 
 
 # ==============================================================================
-# PROCESO 4: LIQUIDACIONES A PRODUCTORES (HU-05)
+# PROCESO 4: LIQUIDACIONES A PRODUCTORES
 # ==============================================================================
 
 @login_required
@@ -331,7 +331,7 @@ def liquidaciones_lista(request):
 @login_required
 def liquidacion_generar(request, comprobante_id):
     """
-    Genera la liquidación para un comprobante de acopio (HU-05):
+    Genera la liquidación para un comprobante de acopio:
     - Bruto = kilos netos * precio de referencia
     - Descuenta los anticipos por orden FIFO: cada anticipo va al comprobante pendiente
       más antiguo y el excedente pasa al siguiente (respuesta Q1 del PO)
@@ -360,7 +360,7 @@ def liquidacion_generar(request, comprobante_id):
 
 @login_required
 def liquidacion_detalle(request, pk):
-    """Muestra el comprobante interno de liquidación listo para imprimir (HU-05)."""
+    """Muestra el comprobante interno de liquidación listo para imprimir."""
     liquidacion = get_object_or_404(
         Liquidacion.objects.select_related(
             "comprobante__productor", "comprobante__tipo_producto", "comprobante__campania", "usuario_responsable"
@@ -371,12 +371,12 @@ def liquidacion_detalle(request, pk):
 
 
 # ==============================================================================
-# GESTIÓN DE PRECIOS DE REFERENCIA (Socio Gerente) - HU-03
+# GESTIÓN DE PRECIOS DE REFERENCIA (Socio Gerente)
 # ==============================================================================
 
 @login_required
 def precios_lista(request):
-    """Precios vigentes por campaña y materia prima, con el histórico completo (HU-03, Q2)."""
+    """Precios vigentes por campaña y materia prima, con el histórico completo (Q2)."""
     precios = PrecioReferencia.objects.select_related(
         "tipo_producto", "campania", "fijado_por"
     ).order_by("tipo_producto__nombre", "campania__nombre", "-vigente_desde", "-id")
@@ -398,7 +398,7 @@ def precios_lista(request):
 
 @login_required
 def precio_guardar(request, pk=None):
-    """Solo el Socio Gerente fija precios. Cada cambio crea un registro nuevo (HU-03, Q2)."""
+    """Solo el Socio Gerente fija precios. Cada cambio crea un registro nuevo (Q2)."""
     if not request.user.es_socio_gerente:
         raise PermissionDenied("Solo el Socio Gerente puede modificar los precios de referencia.")
 
