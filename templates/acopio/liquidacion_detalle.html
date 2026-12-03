@@ -28,7 +28,7 @@
 <div class="comprobante-imprimible" style="max-width:840px; margin:0 auto; background:#fff; color:#1C2826; border:1px solid #D6D2C4; border-radius:12px; padding:40px; box-shadow:var(--sombra-md);">
   
   <!-- Encabezado -->
-  <div style="display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:20px; border-bottom:2px solid #3e6531; margin-bottom:24px;">
+  <div class="comprobante-encabezado" style="display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:20px; border-bottom:2px solid #3e6531; margin-bottom:24px;">
     <div style="display:flex; align-items:center; gap:16px;">
       <img src="{% static 'img/logos/logo_sabores.png' %}" alt="Logo Sabor Andino" style="width:72px; height:72px; object-fit:contain;">
       <div>
@@ -51,7 +51,7 @@
   </div>
 
   <!-- Alerta de Vencimiento de Pago a 30 días corridos -->
-  <div style="background:#FEF3C7; border:1px solid #FCD34D; border-radius:8px; padding:14px 20px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center;">
+  <div class="comprobante-vencimiento" style="background:#FEF3C7; border:1px solid #FCD34D; border-radius:8px; padding:14px 20px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center;">
     <div>
       <span style="font-size:0.82rem; font-weight:700; color:#92400E; text-transform:uppercase;">Condición de Pago Pactada</span>
       <div style="font-size:1.05rem; font-weight:700; color:#78350F;">
@@ -67,7 +67,7 @@
   </div>
 
   <!-- Datos del Productor y Comprobante de Origen -->
-  <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; background:#FAF8F3; padding:20px; border-radius:8px; border:1px solid #E8E5DA; margin-bottom:24px;">
+  <div class="comprobante-datos" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; background:#FAF8F3; padding:20px; border-radius:8px; border:1px solid #E8E5DA; margin-bottom:24px;">
     <div>
       <h4 style="font-size:0.85rem; text-transform:uppercase; color:#3e6531; font-weight:700; margin:0 0 10px 0;">
         Beneficiario / Productor
@@ -103,7 +103,7 @@
   <h4 style="font-size:0.95rem; text-transform:uppercase; color:#3e6531; font-weight:700; margin:0 0 12px 0;">
     Liquidación de Materia Prima
   </h4>
-  <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
+  <table class="comprobante-tabla" style="width:100%; border-collapse:collapse; margin-bottom:24px;">
     <thead>
       <tr style="background:#EBF5E9; border-bottom:2px solid #3e6531;">
         <th style="padding:12px 14px; text-align:left; font-size:0.85rem;">DETALLE</th>
@@ -136,7 +136,7 @@
     Anticipos Imputados y Descontados
   </h4>
   {% if liquidacion.imputaciones.all %}
-  <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
+  <table class="comprobante-tabla comprobante-anticipos" style="width:100%; border-collapse:collapse; margin-bottom:24px;">
     <thead>
       <tr style="background:#FAF8F3; border-bottom:1px solid #E8E5DA;">
         <th style="padding:10px 14px; text-align:left; font-size:0.85rem; color:#666;">N° ANTICIPO</th>
@@ -171,7 +171,7 @@
   {% endif %}
 
   <!-- Total Saldo Neto Final -->
-  <div style="background:#EBF5E9; border:2px solid #3e6531; border-radius:8px; padding:20px; display:flex; justify-content:space-between; align-items:center; margin-bottom:28px;">
+  <div class="comprobante-total" style="background:#EBF5E9; border:2px solid #3e6531; border-radius:8px; padding:20px; display:flex; justify-content:space-between; align-items:center; margin-bottom:28px;">
     <div>
       <span style="font-size:0.85rem; text-transform:uppercase; color:#3e6531; font-weight:700;">Liquidación Neta</span>
       <h3 style="margin:2px 0 0 0; font-size:1.3rem; color:#1C2826;">SALDO NETO A PAGAR:</h3>
@@ -182,12 +182,12 @@
   </div>
 
   <!-- Aclaración Fiscal Expresa Obligatoria -->
-  <div style="background:#F9FAFB; border:1px solid #D1D5DB; border-radius:6px; padding:12px 16px; text-align:center; font-size:0.85rem; color:#4B5563; font-style:italic; margin-bottom:32px;">
+  <div class="comprobante-aclaracion" style="background:#F9FAFB; border:1px solid #D1D5DB; border-radius:6px; padding:12px 16px; text-align:center; font-size:0.85rem; color:#4B5563; font-style:italic; margin-bottom:32px;">
     <strong>Aclaración fiscal:</strong> El presente comprobante interno de liquidación no reemplaza una factura fiscal.
   </div>
 
   <!-- Firmas -->
-  <div style="display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:20px; padding-top:20px; border-top:1px dashed #CCC;">
+  <div class="comprobante-firmas" style="display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:20px; padding-top:20px; border-top:1px dashed #CCC;">
     <div style="text-align:center;">
       <div style="height:50px;"></div>
       <div style="border-top:1px solid #444; width:80%; margin:0 auto; padding-top:6px;">

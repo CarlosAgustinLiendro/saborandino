@@ -2231,3 +2231,135 @@ input:checked + .switch-slider::before {
     padding: 5px 10px;
   }
 }
+
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
+@media print {
+  html,
+  body {
+    display: block !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .cabecera-web,
+  .pie-web,
+  .modal-overlay,
+  #contenido > :not(.comprobante-imprimible) {
+    display: none !important;
+  }
+
+  #contenido {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .comprobante-imprimible {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #1C2826 !important;
+    font-size: 8pt !important;
+    line-height: 1.2 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .comprobante-imprimible p {
+    line-height: 1.2 !important;
+  }
+
+  .comprobante-imprimible h2 {
+    font-size: 14pt !important;
+  }
+
+  .comprobante-imprimible h3 {
+    font-size: 12pt !important;
+  }
+
+  .comprobante-imprimible h4 {
+    margin-bottom: 4px !important;
+    font-size: 8pt !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .comprobante-encabezado {
+    padding-bottom: 3mm !important;
+    margin-bottom: 3mm !important;
+  }
+
+  .comprobante-encabezado img {
+    width: 15mm !important;
+    height: 15mm !important;
+  }
+
+  .comprobante-vencimiento {
+    padding: 2mm 3mm !important;
+    margin-bottom: 3mm !important;
+  }
+
+  .comprobante-datos {
+    gap: 3mm !important;
+    padding: 3mm !important;
+    margin-bottom: 3mm !important;
+  }
+
+  .comprobante-tabla {
+    margin-bottom: 3mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .comprobante-tabla th,
+  .comprobante-tabla td {
+    padding: 1.5mm 2mm !important;
+    font-size: 7pt !important;
+    line-height: 1.15 !important;
+  }
+
+  .comprobante-total {
+    padding: 3mm !important;
+    margin-bottom: 3mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .comprobante-total > div:last-child {
+    font-size: 16pt !important;
+  }
+
+  .comprobante-aclaracion {
+    padding: 2mm !important;
+    margin-bottom: 3mm !important;
+    font-size: 7pt !important;
+  }
+
+  .comprobante-firmas {
+    gap: 8mm !important;
+    margin-top: 3mm !important;
+    padding-top: 3mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .comprobante-firmas > div > div:first-child {
+    height: 12mm !important;
+  }
+}
