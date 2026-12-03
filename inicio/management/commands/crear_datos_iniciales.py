@@ -66,7 +66,7 @@ class Command(BaseCommand):
              {"is_active": False, "estado": "pendiente"}),
             ("silvia.mamani", "silvia.mamani@saborandino.com", "Silvia", "Mamaní", "mujer", "acopiador",
              {"is_active": False, "estado": "pendiente"}),
-            # Solicitud rechazada y cuenta dada de baja: no pueden ingresar (HU-08)
+            # Solicitud rechazada y cuenta dada de baja: no pueden ingresar
             ("pedro.vilte", "pedro.vilte@saborandino.com", "Pedro", "Vilte", "hombre", "acopiador",
              {"is_active": False, "estado": "rechazado"}),
             ("nestor.guanuco", "nestor.guanuco@saborandino.com", "Néstor", "Guanuco", "hombre", "acopiador",

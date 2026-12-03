@@ -4,7 +4,7 @@ from .models import ComprobanteAcopio, Anticipo, PrecioReferencia, Productor, Ca
 
 
 class ComprobanteAcopioForm(forms.ModelForm):
-    # Los completa el navegador al guardar una recepción sin conexión en Cachi (HU-07)
+    # Los completa el navegador al guardar una recepción sin conexión en Cachi
     uuid_local = forms.UUIDField(required=False, widget=forms.HiddenInput)
     fecha_hora_pesaje = forms.DateTimeField(required=False, widget=forms.HiddenInput)
 
