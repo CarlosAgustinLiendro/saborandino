@@ -1146,6 +1146,82 @@ p {
   background-color: var(--fondo-hover);
 }
 
+.tabla-inicio-recepciones {
+  table-layout: fixed;
+}
+
+.tabla-inicio-recepciones th,
+.tabla-inicio-recepciones td {
+  padding: 12px 8px;
+  text-align: center;
+}
+
+.tabla-inicio-recepciones th {
+  font-size: 0.72rem;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.tabla-inicio-recepciones th:nth-child(1),
+.tabla-inicio-recepciones td:nth-child(1) {
+  width: 12%;
+}
+
+.tabla-inicio-recepciones th:nth-child(2),
+.tabla-inicio-recepciones td:nth-child(2) {
+  width: 9%;
+}
+
+.tabla-inicio-recepciones th:nth-child(3),
+.tabla-inicio-recepciones td:nth-child(3) {
+  width: 16%;
+}
+
+.tabla-inicio-recepciones th:nth-child(4),
+.tabla-inicio-recepciones td:nth-child(4) {
+  width: 16%;
+  white-space: nowrap;
+}
+
+.tabla-inicio-recepciones th:nth-child(5),
+.tabla-inicio-recepciones td:nth-child(5) {
+  width: 10%;
+}
+
+.tabla-inicio-recepciones th:nth-child(6),
+.tabla-inicio-recepciones td:nth-child(6) {
+  width: 8%;
+}
+
+.tabla-inicio-recepciones th:nth-child(7),
+.tabla-inicio-recepciones td:nth-child(7) {
+  width: 11%;
+}
+
+.tabla-inicio-recepciones th:nth-child(8),
+.tabla-inicio-recepciones td:nth-child(8) {
+  width: 8%;
+}
+
+.tabla-inicio-recepciones th:nth-child(9),
+.tabla-inicio-recepciones td:nth-child(9) {
+  width: 10%;
+}
+
+.tabla-inicio-recepciones .col-comprobante a {
+  color: var(--verde-principal);
+  white-space: nowrap;
+}
+
+.tabla-inicio-recepciones .col-acciones {
+  white-space: nowrap;
+}
+
+.tabla-inicio-recepciones .col-acciones .btn {
+  padding: 5px 8px;
+  font-size: 0.75rem;
+}
+
 .tabla-producto-celda {
   display: flex;
   align-items: center;

@@ -191,7 +191,7 @@
 
 {% if recepciones_recientes %}
 <div class="tabla-contenedor">
-  <table class="tabla-datos">
+  <table class="tabla-datos tabla-inicio-recepciones">
     <thead>
       <tr>
         <th>N° Comprobante</th>
@@ -202,14 +202,14 @@
         <th>Humedad</th>
         <th>Precio Ref.</th>
         <th>Estado</th>
-        <th style="text-align:right;">Acciones</th>
+        <th>Acciones</th>
       </tr>
     </thead>
     <tbody>
       {% for r in recepciones_recientes %}
       <tr>
-        <td>
-          <a href="{% url 'acopio:recepcion_detalle' r.pk %}" style="font-weight:700; color:var(--verde-oscuro);">
+        <td class="col-comprobante">
+          <a href="{% url 'acopio:recepcion_detalle' r.pk %}" style="font-weight:700;">
             {{ r.numero }}
           </a>
           {% if r.rectificado %}
@@ -236,7 +236,7 @@
           <span class="pill-tag" style="background:#fff3e0; color:#e65100;">Pendiente</span>
           {% endif %}
         </td>
-        <td style="text-align:right;">
+        <td class="col-acciones">
           <a href="{% url 'acopio:recepcion_detalle' r.pk %}" class="btn btn-secundario btn-sm">Ver</a>
           {% if not r.liquidacion %}
           <a href="{% url 'acopio:liquidacion_generar' r.pk %}" class="btn btn-principal btn-sm">Liquidar</a>
