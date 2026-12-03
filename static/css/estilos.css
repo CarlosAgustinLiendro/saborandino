@@ -1548,9 +1548,12 @@ select.form-control:focus {
   padding: 40px 20px;
 }
 
+/* Card en dos columnas: panel verde | formulario */
 .auth-card {
   width: 100%;
-  max-width: 460px;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   background-color: var(--fondo-superficie);
   border: 1px solid var(--borde);
   border-radius: var(--radio-lg);
@@ -1558,35 +1561,72 @@ select.form-control:focus {
   overflow: hidden;
 }
 
+/* Panel verde con montañas (colores fijos: se ve igual en claro y oscuro) */
 .auth-header-verde {
-  background-color: var(--verde-principal);
-  padding: 30px 24px;
-  text-align: center;
-  color: #fff;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  padding: 48px 28px 0;
+  min-height: 480px;
+  color: #fff;
+  background:
+    url("../img/paisaje-login.svg") bottom center / 100% auto no-repeat,
+    linear-gradient(160deg, #3f8a3a 0%, #2a5f27 55%, #1d4a1d 100%);
 }
 
+/* Logo sin círculo: borde de luz fino + sombra para despegarlo del verde */
 .auth-logo-img {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 12px auto;
+  display: block;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 14px auto;
+  padding: 0;
   object-fit: contain;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  filter:
+    drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9))
+    drop-shadow(0 3px 8px rgba(0, 0, 0, 0.45));
 }
 
 .auth-header-verde h1 {
   color: #fff;
   font-size: 1.5rem;
-  margin-bottom: 4px;
+  margin: 0 0 6px 0;
 }
 
+/* Subtítulo: casi blanco para que no se pierda */
 .auth-header-verde p {
-  color: var(--verde-claro);
-  font-size: 0.9rem;
+  color: #e3f5dc;
+  font-size: 0.92rem;
+  font-weight: 500;
   margin: 0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
+/* Lado del formulario */
 .auth-cuerpo {
-  padding: 32px 28px;
+  padding: 40px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Títulos alineados a la izquierda (pisa el text-align:center en línea del HTML) */
+.auth-cuerpo h2,
+.auth-cuerpo h2 + p {
+  text-align: left !important;
+}
+
+/* El botón y los inputs heredan la fuente (arregla la serif del botón) */
+.auth-cuerpo button,
+.auth-cuerpo input {
+  font-family: inherit;
 }
 
 .auth-password-wrapper {
@@ -1619,6 +1659,20 @@ select.form-control:focus {
   color: var(--texto-secundario);
 }
 
+/* Celular: una sola columna */
+@media (max-width: 720px) {
+  .auth-card {
+    grid-template-columns: 1fr;
+    max-width: 460px;
+  }
+  .auth-header-verde {
+    padding: 32px 24px 0;
+    min-height: 460px;
+  }
+  .auth-cuerpo {
+    padding: 28px 22px;
+  }
+}
 /* ==========================================================================
    10. PANTALLAS DE PERFIL Y AJUSTES
    ========================================================================== */
