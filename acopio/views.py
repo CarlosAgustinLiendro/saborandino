@@ -594,9 +594,10 @@ def reportes(request):
             "filtro_materia": materia_id,
             "filtro_fecha_desde": fecha_desde,
             "filtro_fecha_hasta": fecha_hasta,
-            "recepciones": qs_rec[:50],
-            "anticipos": qs_ant[:50],
-            "liquidaciones": qs_liq[:50],
+            # Sin recorte: la pantalla muestra las mismas filas que el CSV exportado
+            "recepciones": qs_rec,
+            "anticipos": qs_ant,
+            "liquidaciones": qs_liq,
             "total_kilos": total_kilos,
             "total_anticipos": total_anticipos,
             "total_bruto": total_bruto,
