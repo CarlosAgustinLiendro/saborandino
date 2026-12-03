@@ -2269,20 +2269,20 @@ input:checked + .switch-slider::before {
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
-    padding: 4mm !important;
+    padding: 8mm !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #fff !important;
     color: #1C2826 !important;
-    font-size: 8pt !important;
-    line-height: 1.2 !important;
+    font-size: 9pt !important;
+    line-height: 1.3 !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
 
   .comprobante-imprimible p {
-    line-height: 1.2 !important;
+    line-height: 1.3 !important;
   }
 
   .comprobante-imprimible h2 {
@@ -2294,49 +2294,49 @@ input:checked + .switch-slider::before {
   }
 
   .comprobante-imprimible h4 {
-    margin-bottom: 4px !important;
-    font-size: 8pt !important;
+    margin-bottom: 6px !important;
+    font-size: 9pt !important;
     break-after: avoid;
     page-break-after: avoid;
   }
 
   .comprobante-encabezado {
-    padding-bottom: 3mm !important;
-    margin-bottom: 3mm !important;
+    padding-bottom: 5mm !important;
+    margin-bottom: 5mm !important;
   }
 
   .comprobante-encabezado img {
-    width: 15mm !important;
-    height: 15mm !important;
+    width: 18mm !important;
+    height: 18mm !important;
   }
 
   .comprobante-vencimiento {
-    padding: 2mm 3mm !important;
-    margin-bottom: 3mm !important;
+    padding: 3mm 4mm !important;
+    margin-bottom: 5mm !important;
   }
 
   .comprobante-datos {
-    gap: 3mm !important;
-    padding: 3mm !important;
-    margin-bottom: 3mm !important;
+    gap: 4mm !important;
+    padding: 4mm !important;
+    margin-bottom: 5mm !important;
   }
 
   .comprobante-tabla {
-    margin-bottom: 3mm !important;
+    margin-bottom: 5mm !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
   .comprobante-tabla th,
   .comprobante-tabla td {
-    padding: 1.5mm 2mm !important;
-    font-size: 7pt !important;
-    line-height: 1.15 !important;
+    padding: 2mm 2.5mm !important;
+    font-size: 8pt !important;
+    line-height: 1.25 !important;
   }
 
   .comprobante-total {
-    padding: 3mm !important;
-    margin-bottom: 3mm !important;
+    padding: 4mm !important;
+    margin-bottom: 5mm !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }
@@ -2346,20 +2346,20 @@ input:checked + .switch-slider::before {
   }
 
   .comprobante-aclaracion {
-    padding: 2mm !important;
-    margin-bottom: 3mm !important;
-    font-size: 7pt !important;
+    padding: 3mm !important;
+    margin-bottom: 5mm !important;
+    font-size: 8pt !important;
   }
 
   .comprobante-firmas {
-    gap: 8mm !important;
-    margin-top: 3mm !important;
-    padding-top: 3mm !important;
+    gap: 10mm !important;
+    margin-top: 5mm !important;
+    padding-top: 5mm !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
   .comprobante-firmas > div > div:first-child {
-    height: 12mm !important;
+    height: 18mm !important;
   }
 }
