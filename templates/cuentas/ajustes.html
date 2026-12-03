@@ -259,13 +259,24 @@
 </div>
 
 <script>
-  function mostrarAlertaToast(texto) {
+   function mostrarAlertaToast(texto) {
+    // 1. Buscamos si ya existe un cartel mostrándose
+    const toastAnterior = document.querySelector('.aviso-toast.dinamico');
+    if (toastAnterior) {
+      toastAnterior.remove(); // Si existe, lo borramos antes de mostrar el nuevo
+    }
+
     const contenedor = document.querySelector('.mensajes-flotantes') || document.querySelector('main');
     const toast = document.createElement('div');
-    toast.className = 'aviso-toast success';
+    // Le agregamos la clase 'dinamico' para poder identificarlo y borrarlo después
+    toast.className = 'aviso-toast success dinamico'; 
     toast.innerHTML = `<span>${texto}</span><button type="button" class="aviso-cerrar" onclick="this.parentElement.remove()">&times;</button>`;
+    
     contenedor.prepend(toast);
-    setTimeout(() => toast.remove(), 4000);
+    
+    setTimeout(() => {
+        if(toast) toast.remove();
+    }, 3000);
   }
 </script>
 {% endblock %}

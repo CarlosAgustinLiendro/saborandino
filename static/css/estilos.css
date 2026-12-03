@@ -489,7 +489,7 @@ p {
 .aviso-toast.success {
   border-left-color: var(--verde-principal);
   background-color: var(--verde-suave);
-  color: var(--verde-oscuro);
+  color: #FFFFFF !important; /* Forzamos el texto a blanco */
 }
 
 .aviso-toast.error {
