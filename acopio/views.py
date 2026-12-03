@@ -728,7 +728,7 @@ def historial_actividades(request):
     - Cambios en precios de referencia
     - Anticipos y liquidaciones emitidas
     """
-    if not (request.user.is_superuser or request.user.is_staff):
+    if not (request.user.es_socio_gerente or request.user.es_administracion):
         raise PermissionDenied("Acceso restringido a Socio Gerente y Administración.")
 
     qs = HistorialActividad.objects.select_related("usuario").all()

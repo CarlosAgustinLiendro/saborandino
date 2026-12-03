@@ -879,3 +879,18 @@ class RespuestasProductOwnerTests(TestCase):
         )
         self.assertEqual(self.cliente(socio).get(reverse("acopio:precio_crear")).status_code, 200)
         self.assertEqual(self.cliente(self.compras).get(reverse("acopio:precio_crear")).status_code, 403)
+
+    def test_historial_para_socio_gerente_y_administracion(self):
+        socio = User.objects.create_user(
+            username="socio_hist", email="socio_hist@saborandino.com", password="SocioPassword2026!",
+            is_active=True, estado="aprobado", rol="socio_gerente",
+        )
+        administracion = User.objects.create_user(
+            username="admin_hist", email="admin_hist@saborandino.com", password="AdminPassword2026!",
+            is_active=True, estado="aprobado", rol="administracion",
+        )
+        url = reverse("acopio:historial")
+        self.assertEqual(self.cliente(socio).get(url).status_code, 200)
+        self.assertEqual(self.cliente(administracion).get(url).status_code, 200)
+        self.assertEqual(self.cliente(self.compras).get(url).status_code, 403)
+        self.assertEqual(self.cliente(self.acopiador).get(url).status_code, 403)

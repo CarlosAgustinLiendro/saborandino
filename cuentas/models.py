@@ -62,6 +62,10 @@ class Usuario(AbstractUser):
         return self.rol == "responsable_compras"
 
     @property
+    def es_administracion(self):
+        return self.rol == "administracion"
+
+    @property
     def rol_display(self):
         if self.is_superuser:
             return "Socio Gerente"
