@@ -1,101 +1,162 @@
-# Sabor Andino S.R.L. · Plataforma Web de Gestión
+# Sabor Andino S.R.L. · Sistema de Registro de Acopio y Liquidación de Productores
 
-Plataforma web integral de acopio, gestión de inventario, catálogo de especias y distribución regional de **Sabor Andino S.R.L.** (Valles Calchaquíes, Salta).
+Aplicación web desarrollada para **Práctica Profesional II** (Instituto Superior del Milagro N° 8207, Comisión 2.20, Grupo N° 7)
+sobre la organización simulada **Sabor Andino S.R.L.**
 
-Desarrollada para la cátedra **Práctica Profesional II** (Instituto Superior del Milagro N° 8207) a partir del diseño, flujos y funcionalidades de la aplicación móvil de referencia, adaptada con formato y estándares web modernos.
+El sistema cubre dos procesos de la organización:
 
----
+- **P02 · Recepción y pesaje de materia prima** en el centro de acopio de Cachi.
+- **P04 · Anticipos y liquidación a productores** en la oficina de Salta Capital.
 
-## Características Principales
-
-1. **Diseño Web Moderno y Adaptativo (Desktop-First)**:
-   - Identidad visual oficial: colores verde calchaquí (`#3e6531`), crema (`#FAF8F3`), y naranja acento (`#E89B3C`).
-   - Logotipo oficial e ilustración panorámica de los Valles Calchaquíes.
-   - **Modo Oscuro y Claro**: alternancia instantánea sin recarga con persistencia en `localStorage`.
-
-2. **Panel de Gestión Central (Dashboard)**:
-   - Métricas clave (KPIs): Total de productos, stock en unidades, categorías activas, solicitudes de acceso.
-   - Centro interactivo **"¿Qué necesitás gestionar?"**:
-     - **Productos**: Catálogo maestro, fichas técnicas, lotes y existencias.
-     - **Pedidos**: Gestión de órdenes mayoristas y estados de preparación.
-     - **Proveedores / Acopio**: Padrón de productores agrícolas de Cachi, Cafayate, Molinos y San Carlos.
-     - **Cobranzas**: Liquidaciones por acopio, comprobantes e imputación de anticipos.
-     - **Depósito**: Control de silos en Cachi, almacenamiento en Salta y temperaturas.
-     - **Entregas**: Logística de transporte y ruteo regional hacia el NOA.
-
-3. **Catálogo Maestro de Productos**:
-   - Selector dinámico de visualización: **Vista en Tarjetas** vs **Vista en Tabla**.
-   - Búsqueda en tiempo real por nombre, código y procedencia.
-   - Filtro interactivo por familias de categorías.
-   - **Modal de Detalle Rápido**: Visualización completa de características, origen, vencimiento y precio.
-   - **Modal de Eliminación Segura**: Confirmación con advertencia de impacto.
-   - Formulario de alta y edición con previsualización en vivo de ilustraciones de especias y condimentos.
-
-4. **Gestión de Perfil de Usuario**:
-   - Selector interactivo de avatares: *Neutral*, *Hombre*, *Mujer*.
-   - Edición de nombre y apellido con validación estricta.
-   - Roles diferenciados: Socio Gerente (fija los precios de referencia y rectifica comprobantes ya liquidados), Responsable de Compras y Acopio (rectifica comprobantes y da de alta las cuentas de acopiador), Acopiador y Administración.
-
-5. **Ajustes y Seguridad**:
-   - Switch de tema de apariencia (Modo oscuro / claro).
-   - Switch de notificaciones push del sistema.
-   - Modal de cambio y restablecimiento de contraseña.
-   - Modal interactivo con los **Términos y Condiciones** de Sabor Andino S.R.L.
-   - Canales de atención directa: WhatsApp (+54 9 387 555-1234), Correo (soporte@saborandino.com) y Teléfono.
-   - Acordeón de Preguntas Frecuentes (FAQ).
+Quedan fuera del alcance los demás procesos de la organización (P01, P03 y P05 a P15): pedidos, stock, depósito,
+entregas, facturación y logística. El sistema no hace pagos ni reemplaza el software de facturación fiscal.
 
 ---
 
-## Puesta en Marcha
+## Funcionalidades
 
-### Opción 1: Ejecución Local Rápida (Entorno Virtual Python)
+- **Recepción y pesaje:** registro de cada entrega con productor, materia prima, campaña, fecha, procedencia, kilos brutos,
+  tara y humedad. Los kilos netos se calculan automáticamente y se rechaza un bruto igual o menor que la tara.
+- **Comprobante de acopio:** número correlativo `REC-2026-XXX`, humedad entre 0 y 100 % y vista imprimible.
+- **Precios de referencia:** precio por kilo por campaña y materia prima. Solo el Socio Gerente lo fija; cada cambio crea
+  un registro nuevo y el anterior queda en el histórico. Cada comprobante guarda el precio vigente al momento del pesaje.
+- **Anticipos en efectivo:** registro con productor, fecha, importe positivo, usuario que lo carga y autorizante.
+- **Liquidaciones:** importe bruto (kilos netos × precio de referencia), vencimiento a 30 días corridos y descuento de
+  anticipos por orden FIFO: cada anticipo se imputa al comprobante pendiente más antiguo y el excedente pasa al siguiente.
+  Ningún anticipo se descuenta dos veces.
+- **Carga sin conexión:** si se corta la red en Cachi, la recepción se guarda en el navegador con un identificador único
+  (UUID) y la fecha y hora de pesaje del dispositivo. Al volver la conexión se sincroniza sin duplicados; las posibles
+  cargas dobles quedan marcadas para revisión.
+- **Rectificaciones:** corrección de un comprobante con motivo obligatorio, sin borrar el registro original.
+- **Consultas y reportes:** filtros por productor, campaña, materia prima y rango de fechas, con exportación a CSV.
+- **Historial de actividades:** registro de recepciones, rectificaciones, cambios de precio, anticipos y liquidaciones.
+- **Cuentas de usuario:** ingreso con usuario y contraseña, bloqueo tras cinco intentos fallidos y alta de cuentas sujeta
+  a aprobación.
 
-1. Activar el entorno virtual o instalar requerimientos:
-   ```powershell
-   .\.venv\Scripts\activate
-   # O instalar si es necesario: pip install -r requirements.txt
+## Perfiles
+
+| Perfil | Acciones reservadas al perfil |
+| :--- | :--- |
+| Socio Gerente | Fija los precios de referencia, rectifica comprobantes (también los ya liquidados), revisa posibles cargas dobles y consulta el historial. |
+| Responsable de Compras y Acopio | Rectifica comprobantes todavía no liquidados, revisa posibles cargas dobles y aprueba las cuentas de acopiador. |
+| Acopiador | Revisa las posibles cargas dobles de las recepciones. |
+| Administración | Consulta el historial de actividades. |
+
+El resto de las funciones (recepciones, anticipos, liquidaciones, padrón de productores y reportes) está disponible para
+todo usuario habilitado; su uso por puesto sigue la organización descripta en el informe.
+
+---
+
+## Tecnologías
+
+- Python 3.12 y Django 5.2 (modelos, vistas, formularios, plantillas, autenticación y pruebas).
+- SQLite para desarrollo local y PostgreSQL para el despliegue con Docker.
+- django-axes para el bloqueo de ingreso tras cinco intentos fallidos.
+- HTML, CSS y JavaScript sin librerías externas.
+- Docker y Docker Compose; Gunicorn, WhiteNoise y Caddy en el despliegue.
+
+## Estructura del proyecto
+
+```text
+saborandino/
+├── acopio/        Recepción y pesaje, precios, anticipos, liquidaciones, reportes e historial (P02 y P04)
+├── cuentas/       Usuarios, perfiles, ingreso, aprobación de cuentas y recuperación de contraseña
+├── inicio/        Panel principal y comando crear_datos_iniciales con los datos de demostración
+├── catalogo/      Catálogo de productos heredado de la plantilla base de la cátedra (fuera del alcance)
+├── config/        Configuración de Django (settings, urls, wsgi)
+├── templates/     Plantillas HTML de cada módulo
+├── static/        Estilos, imágenes y JavaScript
+├── scripts/       configurar.py genera el archivo .env con claves propias
+├── docs/          Guías de instalación y despliegue de la plantilla base
+├── infra/         Configuración del servidor web (Caddy)
+├── compose.yaml   Sistema completo con PostgreSQL en contenedores
+└── manage.py
+```
+
+---
+
+## Instalación local
+
+1. Clonar el repositorio y crear un entorno virtual con Python 3.12:
+   ```bash
+   git clone https://github.com/CarlosAgustinLiendro/saborandino.git
+   cd saborandino
+   python -m venv .venv
+   source .venv/bin/activate        # En Windows: .\.venv\Scripts\activate
    ```
-2. Aplicar migraciones y cargar datos de demostración:
-   ```powershell
+2. Instalar las dependencias:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Crear el archivo de configuración `.env` con claves propias:
+   ```bash
+   python scripts/configurar.py
+   ```
+   Para trabajar sin Docker, agregar en `.env` la línea `USE_SQLITE=True`. Opcionalmente, cambiar
+   `SITE_NAME=Sabor Andino S.R.L.` para mostrar el nombre de la organización.
+4. Crear la base de datos y cargar los datos de demostración:
+   ```bash
    python manage.py migrate
    python manage.py crear_datos_iniciales
    ```
-3. Iniciar el servidor web:
-   ```powershell
+5. Iniciar el servidor y abrir [http://localhost:8000](http://localhost:8000):
+   ```bash
    python manage.py runserver
    ```
-4. Abrir en el navegador: [http://localhost:8000](http://localhost:8000)
 
-### Opción 2: Despliegue con Docker y PostgreSQL
+### Alternativa con Docker y PostgreSQL
 
-```powershell
+Después de crear el `.env` (paso 3, sin `USE_SQLITE`):
+
+```bash
 docker compose up --build -d
 ```
-Abrir en el navegador: [http://localhost:8000](http://localhost:8000)
 
----
+## Usuarios de demostración
 
-## Credenciales de Acceso Precargadas
+`crear_datos_iniciales` crea estas cuentas, todas con la contraseña `SaborAndino2026!`:
 
-| Rol | Usuario | Contraseña | Correo Electrónico |
-| :--- | :--- | :--- | :--- |
-| **Administrador** | `carlos` | `SaborAndino2026!` | `liendrocarlosagustin@gmail.com` |
-| **Acopiador** | `operador` | `SaborAndino2026!` | `operador@saborandino.com` |
-| **Responsable de Compras y Acopio** | `compras` | `SaborAndino2026!` | `compras@saborandino.com` |
-| **Socio Gerente** | `rzerpa` | `SaborAndino2026!` | `rzerpa@saborandino.com` |
-| **Acopiador (segundo puesto de Cachi)** | `acopiador2` | `SaborAndino2026!` | `acopiador2@saborandino.com` |
-| **Administración** | `administracion` | `SaborAndino2026!` | `administracion@saborandino.com` |
+| Perfil | Usuario | Correo electrónico |
+| :--- | :--- | :--- |
+| Socio Gerente (superusuario) | `carlos` | `carlos@saborandino.com` |
+| Socio Gerente | `rzerpa` | `rzerpa@saborandino.com` |
+| Responsable de Compras y Acopio | `compras` | `compras@saborandino.com` |
+| Acopiador | `operador` | `operador@saborandino.com` |
+| Acopiador (segundo puesto de Cachi) | `acopiador2` | `acopiador2@saborandino.com` |
+| Administración | `administracion` | `administracion@saborandino.com` |
 
-`crear_datos_iniciales` carga al menos 10 registros por tabla: campañas, materias primas, precios con su histórico,
-recepciones (dos sincronizadas desde Cachi y una rectificada), anticipos, liquidaciones con imputación FIFO y el
-historial de actividades. También deja dos solicitudes de alta pendientes (`julio.cruz` y `silvia.mamani`) para
-mostrar la aprobación, una solicitud rechazada y una cuenta dada de baja. Se puede ejecutar varias veces sin duplicar datos.
+También carga campañas, materias primas, precios con su histórico, recepciones (dos sincronizadas desde Cachi y una
+rectificada), anticipos, liquidaciones con imputación FIFO y el historial de actividades, además de dos solicitudes de
+alta pendientes (`julio.cruz` y `silvia.mamani`), una rechazada y una cuenta dada de baja. Se puede ejecutar varias veces
+sin duplicar datos.
 
----
+## Pruebas automatizadas
 
-## Verificación de Pruebas Automatizadas
-
-Para ejecutar la suite completa de pruebas unitarias y de integración de Django:
-```powershell
+```bash
 python manage.py test
 ```
+
+## Limitaciones conocidas
+
+- La carga sin conexión requiere abrir el formulario de recepción con conexión antes del corte. Las recepciones quedan
+  guardadas en ese navegador hasta sincronizarse: no deben borrarse los datos del navegador mientras haya pendientes.
+- La numeración de comprobantes, anticipos y liquidaciones corresponde a la campaña 2026 (`REC-2026`, `ANT-2026`, `LIQ-2026`).
+- El autorizante de un anticipo se registra como texto; el usuario que lo carga queda registrado por el sistema.
+- La recuperación de contraseña no envía correos (el mensaje se escribe en la consola del servidor). En desarrollo
+  (`DJANGO_DEBUG=True`) el enlace se muestra en pantalla para poder probar el flujo.
+
+---
+
+## Integrantes
+
+| Integrante | Rol Scrum | Rol en el equipo |
+| :--- | :--- | :--- |
+| Condori, Marcelo Alejandro | Development Team | Pruebas funcionales |
+| Huichulef Yévenes, Bruno Nilo Emmanuel | Development Team | Backend / API |
+| Liendro, Carlos Francisco | Development Team | Datos / persistencia |
+| Liendro, Carlos Agustin | Development Team | Documentación y trazabilidad |
+| Orellana, Maia Candela | Development Team | UX y accesibilidad |
+| Pacheco, Dario Exequiel | Scrum Master | Coordinación del equipo |
+| Ruiz Vilca, Andres | Development Team | Frontend |
+
+Product Owner: Roberto Zerpa, socio gerente de Sabor Andino S.R.L. (rol asumido por el docente, Lic. Adrián Aguirre).

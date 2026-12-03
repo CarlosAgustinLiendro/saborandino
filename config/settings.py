@@ -114,6 +114,7 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Sin servidor de correo: los mensajes se escriben en la consola del servidor.
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = "Sabor Andino S.R.L. <no-reply@saborandino.com>"
 
@@ -141,8 +142,6 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-# No hay dependencia de correo: la recuperación automática es una ampliación futura.
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Cinco intentos fallidos bloquean ese nombre de usuario durante quince minutos.
 # Se guarda en PostgreSQL: funciona igual con varios procesos de Gunicorn.

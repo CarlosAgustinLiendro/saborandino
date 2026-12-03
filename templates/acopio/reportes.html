@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Módulo de Consultas y Reportes · {{ organizacion_nombre }}{% endblock %}
+{% block main_class %}contenido-principal-amplio{% endblock %}
 
 {% block content %}
 <div class="seccion-header">
@@ -139,13 +140,13 @@
 
   {% if recepciones %}
   <div style="overflow-x:auto;">
-    <table class="tabla-admin" style="width:100%; border-collapse:collapse;">
+    <table class="tabla-admin tabla-reportes-recepciones" style="width:100%; border-collapse:collapse;">
       <thead>
         <tr style="background-color:var(--fondo-hover); text-align:left; border-bottom:1px solid var(--borde);">
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">COMPROBANTE</th>
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">FECHA</th>
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">PRODUCTOR</th>
-          <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">MATERIA PRIMA</th>
+          <th class="col-materia" style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">MATERIA PRIMA</th>
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">CAMPAÑA</th>
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">BRUTO</th>
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">TARA</th>
@@ -158,8 +159,8 @@
       <tbody>
         {% for r in recepciones %}
         <tr style="border-bottom:1px solid var(--borde);">
-          <td style="padding:10px 14px; font-weight:700;">
-            <a href="{% url 'acopio:recepcion_detalle' r.pk %}" style="color:var(--verde-oscuro);">
+          <td class="col-comprobante" style="padding:10px 14px; font-weight:700;">
+            <a href="{% url 'acopio:recepcion_detalle' r.pk %}">
               {{ r.numero }}
             </a>
           </td>
@@ -169,11 +170,11 @@
               {{ r.productor.nombre_completo }}
             </a>
           </td>
-          <td style="padding:10px 14px;"><span class="pill-tag">{{ r.tipo_producto.nombre }}</span></td>
+          <td class="col-materia" style="padding:10px 14px;"><span class="pill-tag">{{ r.tipo_producto.nombre }}</span></td>
           <td style="padding:10px 14px;">{{ r.campania.nombre }}</td>
-          <td style="padding:10px 14px;">{{ r.kilos_brutos }} kg</td>
-          <td style="padding:10px 14px;">{{ r.tara }} kg</td>
-          <td style="padding:10px 14px; font-weight:700; color:var(--verde-principal);">{{ r.kilos_netos }} kg</td>
+          <td class="col-peso" style="padding:10px 14px;">{{ r.kilos_brutos }} kg</td>
+          <td class="col-peso" style="padding:10px 14px;">{{ r.tara }} kg</td>
+          <td class="col-peso" style="padding:10px 14px; font-weight:700; color:var(--verde-principal);">{{ r.kilos_netos }} kg</td>
           <td style="padding:10px 14px;">{{ r.porcentaje_humedad }}%</td>
           <td style="padding:10px 14px;">${{ r.precio_referencia }}/kg</td>
           <td style="padding:10px 14px; text-align:center;">
@@ -208,7 +209,7 @@
 
   {% if liquidaciones %}
   <div style="overflow-x:auto;">
-    <table class="tabla-admin" style="width:100%; border-collapse:collapse;">
+    <table class="tabla-admin tabla-reportes-liquidaciones" style="width:100%; border-collapse:collapse;">
       <thead>
         <tr style="background-color:var(--fondo-hover); text-align:left; border-bottom:1px solid var(--borde);">
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">N° LIQUIDACIÓN</th>
@@ -219,14 +220,14 @@
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">IMPORTE BRUTO</th>
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">ANTICIPOS DEDUCIDOS</th>
           <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario);">SALDO NETO A PAGAR</th>
-          <th style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario); text-align:right;">ACCIONES</th>
+          <th class="col-acciones" style="padding:10px 14px; font-size:0.82rem; color:var(--texto-secundario); text-align:right;">ACCIONES</th>
         </tr>
       </thead>
       <tbody>
         {% for l in liquidaciones %}
         <tr style="border-bottom:1px solid var(--borde);">
-          <td style="padding:10px 14px; font-weight:700;">
-            <a href="{% url 'acopio:liquidacion_detalle' l.pk %}" style="color:var(--verde-oscuro);">
+          <td class="col-comprobante" style="padding:10px 14px; font-weight:700;">
+            <a href="{% url 'acopio:liquidacion_detalle' l.pk %}">
               {{ l.numero }}
             </a>
           </td>
@@ -237,7 +238,7 @@
           <td style="padding:10px 14px;">${{ l.importe_bruto|floatformat:2 }}</td>
           <td style="padding:10px 14px; color:var(--naranja);">- ${{ l.total_anticipos|floatformat:2 }}</td>
           <td style="padding:10px 14px;"><strong style="color:var(--verde-principal); font-size:1.05rem;">${{ l.saldo_neto|floatformat:2 }}</strong></td>
-          <td style="padding:10px 14px; text-align:right;">
+          <td class="col-acciones" style="padding:10px 14px; text-align:right;">
             <a href="{% url 'acopio:liquidacion_detalle' l.pk %}" class="btn btn-secundario btn-sm">Ver Comprobante</a>
           </td>
         </tr>

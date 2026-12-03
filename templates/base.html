@@ -141,7 +141,7 @@
                 Consultas y Reportes
               </a>
 
-              {% if user.is_superuser or user.is_staff %}
+              {% if user.es_socio_gerente or user.es_administracion %}
               <div class="menu-dropdown-divider"></div>
               <a href="{% url 'acopio:historial' %}" class="{% if request.resolver_match.url_name == 'historial' %}activo-item{% endif %}">
                 Historial de Actividad
@@ -229,7 +229,7 @@
   </header>
 
   <!-- Contenido Central -->
-  <main id="contenido" class="contenido-principal" tabindex="-1">
+  <main id="contenido" class="contenido-principal {% block main_class %}{% endblock %}" tabindex="-1">
     <!-- Mensajes Flash de Estado -->
     {% if messages %}
     <div class="mensajes-flotantes">

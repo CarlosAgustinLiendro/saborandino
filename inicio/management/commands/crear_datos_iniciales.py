@@ -54,7 +54,7 @@ class Command(BaseCommand):
     def crear_usuarios(self):
         User = get_user_model()
         cuentas = [
-            ("carlos", "liendrocarlosagustin@gmail.com", "Carlos Agustín", "Liendro", "hombre", "socio_gerente",
+            ("carlos", "carlos@saborandino.com", "Carlos Agustín", "Liendro", "hombre", "socio_gerente",
              {"is_superuser": True, "is_staff": True}),
             ("operador", "operador@saborandino.com", "María", "González", "mujer", "acopiador", {}),
             ("compras", "compras@saborandino.com", "Responsable", "de Compras", "neutral", "responsable_compras", {}),
