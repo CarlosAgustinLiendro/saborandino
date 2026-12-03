@@ -109,7 +109,7 @@ class ProductorForm(forms.ModelForm):
             "cuit": forms.TextInput(attrs={"placeholder": "XX-XXXXXXXX-X", "class": "input-redondeado"}),
             "localidad": forms.TextInput(attrs={"placeholder": "Ej. Cachi, Molinos, Seclantás", "class": "input-redondeado"}),
             "telefono": forms.TextInput(attrs={"placeholder": "Teléfono de contacto", "class": "input-redondeado"}),
-            "activo": forms.CheckboxInput(attrs={"style": "width:auto; margin-top:6px;"}),
+            "activo": forms.CheckboxInput(attrs={"class": "check-verde"}),
         }
 
 

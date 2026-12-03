@@ -75,20 +75,20 @@
       </small>
     </div>
 
-    <div class="form-grupo" style="margin-bottom:28px; display:flex; align-items:center; gap:10px;">
+    <div style="display:flex; flex-direction:row; align-items:center; gap:10px; margin-bottom:28px;">
       {{ form.activo }}
-      <label for="{{ form.activo.id_for_label }}" style="font-weight:600; color:var(--texto); cursor:pointer;">
+      <label for="{{ form.activo.id_for_label }}" style="font-weight:600; color:var(--texto); cursor:pointer; margin:0;">
         Productor habilitado para recepciones y anticipos
       </label>
     </div>
 
-    <div style="display:flex; gap:12px; justify-content:flex-end;">
-      <a href="{% url 'acopio:productores_lista' %}" class="btn btn-secundario">
-        Cancelar
-      </a>
+    <div style="display:flex; gap:12px; justify-content:center;">
       <button type="submit" class="btn btn-principal">
         Guardar datos del productor
       </button>
+      <a href="{% url 'acopio:productores_lista' %}" class="btn btn-secundario">
+        Cancelar
+      </a>
     </div>
   </form>
 </div>
