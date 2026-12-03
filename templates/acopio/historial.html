@@ -9,7 +9,7 @@
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
       <a href="{% url 'inicio:home' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al inicio</a>
       <span style="color:var(--borde);">&bull;</span>
-      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Auditoría y Trazabilidad (Pág. 14)</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Auditoría y Trazabilidad</span>
     </div>
     <h1 class="seccion-titulo">Historial de Actividades del Sistema</h1>
     <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
@@ -22,14 +22,7 @@
 <div class="barra-filtros" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); padding:16px 20px; margin-bottom:24px; box-shadow:var(--sombra-sm);">
   <form method="get" style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; width:100%;">
     <div style="flex:1; min-width:220px;">
-      <input 
-        type="search" 
-        name="q" 
-        value="{{ request.GET.q|default:'' }}" 
-        class="input-redondeado" 
-        placeholder="Buscar por descripción, comprobante o usuario..." 
-        style="width:100%;"
-      >
+      <input type="search" name="q" value="{{ request.GET.q|default:'' }}" class="input-redondeado" placeholder="Buscar por descripción, comprobante o usuario..." style="width:100%;">
     </div>
     <div style="min-width:180px;">
       <select name="modulo" class="input-redondeado" style="width:100%;">
@@ -49,7 +42,7 @@
 </div>
 
 <!-- Listado de Auditoría -->
-<div class="panel-contenedor" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); overflow:hidden; box-shadow:var(--sombra-sm);">
+<div class="panel-contenedor" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); overflow:hidden; box-shadow:var(--sombra-sm); width: 100%;">
   <div style="padding:16px 22px; border-bottom:1px solid var(--borde); display:flex; justify-content:space-between; align-items:center;">
     <h3 style="font-size:1.1rem; font-weight:700; margin:0; color:var(--texto);">
       Eventos Registrados
@@ -58,28 +51,30 @@
   </div>
 
   {% if eventos %}
-  <div style="overflow-x:auto;">
-    <table class="tabla-admin" style="width:100%; border-collapse:collapse;">
+  <div style="width: 100%;">
+    <table class="tabla-admin" style="width:100%; border-collapse:collapse; table-layout: fixed;">
       <thead>
         <tr style="background-color:var(--fondo-hover); text-align:left; border-bottom:1px solid var(--borde);">
-          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario);">FECHA Y HORA</th>
-          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario);">MÓDULO</th>
-          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario);">ACCIÓN</th>
-          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario);">DESCRIPCIÓN DEL EVENTO</th>
-          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario);">USUARIO RESPONSABLE</th>
-          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario);">REF / COMPROBANTE</th>
+          <!-- Ajustamos los porcentajes para darle más aire al comprobante -->
+          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario); width: 12%; border-right: 1px solid var(--borde);">FECHA Y HORA</th>
+          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario); width: 12%; border-right: 1px solid var(--borde);">MÓDULO</th>
+          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario); width: 12%; border-right: 1px solid var(--borde);">ACCIÓN</th>
+          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario); width: 26%; border-right: 1px solid var(--borde);">DESCRIPCIÓN DEL EVENTO</th>
+          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario); width: 16%; border-right: 1px solid var(--borde);">USUARIO RESPONSABLE</th>
+          <th style="padding:12px 18px; font-size:0.85rem; color:var(--texto-secundario); width: 22%;">REF / COMPROBANTE</th>
         </tr>
       </thead>
       <tbody>
         {% for ev in eventos %}
         <tr style="border-bottom:1px solid var(--borde);">
-          <td style="padding:12px 18px; white-space:nowrap; font-size:0.88rem; color:var(--texto);">
+          <!-- Agregamos border-right a los td para que se vean las líneas divisorias -->
+          <td style="padding:12px 18px; font-size:0.88rem; color:var(--texto); word-wrap: break-word; border-right: 1px solid var(--borde);">
             {{ ev.fecha_hora|date:"d/m/Y H:i:s" }}
           </td>
-          <td style="padding:12px 18px; white-space:nowrap;">
+          <td style="padding:12px 18px; word-wrap: break-word; border-right: 1px solid var(--borde);">
             <span class="pill-tag">{{ ev.modulo }}</span>
           </td>
-          <td style="padding:12px 18px; white-space:nowrap; font-weight:700; font-size:0.85rem;">
+          <td style="padding:12px 18px; font-weight:700; font-size:0.85rem; word-wrap: break-word; border-right: 1px solid var(--borde);">
             {% if "RECTIFICAR" in ev.accion %}
             <span style="color:var(--naranja);">Rectificación</span>
             {% elif "PRECIO" in ev.accion %}
@@ -90,16 +85,18 @@
             <span style="color:var(--texto);">{{ ev.get_accion_display }}</span>
             {% endif %}
           </td>
-          <td style="padding:12px 18px; font-size:0.92rem; color:var(--texto); line-height:1.4;">
+          <td style="padding:12px 18px; font-size:0.92rem; color:var(--texto); line-height:1.4; word-wrap: break-word; white-space: normal; border-right: 1px solid var(--borde);">
             {{ ev.descripcion }}
           </td>
-          <td style="padding:12px 18px; white-space:nowrap; font-size:0.9rem;">
+          <td style="padding:12px 18px; font-size:0.9rem; word-wrap: break-word; border-right: 1px solid var(--borde);">
             👤 <strong>{{ ev.usuario.get_full_name|default:ev.usuario.username|default:"Sistema" }}</strong>
             {% if ev.usuario.is_superuser %}
             <small style="color:var(--verde-principal); display:block;">(Socio Gerente)</small>
             {% endif %}
           </td>
-          <td style="padding:12px 18px; white-space:nowrap; font-family:monospace; font-weight:700; color:var(--verde-oscuro);">
+          
+          <!-- ELIMINAMOS el nowrap y el ellipsis. Ahora el texto baja de línea -->
+          <td style="padding:12px 18px; font-family:monospace; font-weight:600; color:var(--texto); word-wrap: break-word; white-space: normal;">
             {{ ev.comprobante_relacionado|default:"-" }}
           </td>
         </tr>
