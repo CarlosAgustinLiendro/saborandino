@@ -52,13 +52,3 @@ def salud(request):
     except Exception:
         return JsonResponse({"estado": "no disponible"}, status=503)
     return JsonResponse({"estado": "ok"})
-
-
-
-def salud(request):
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT 1")
-    except Exception:
-        return JsonResponse({"estado": "no disponible"}, status=503)
-    return JsonResponse({"estado": "ok"})
