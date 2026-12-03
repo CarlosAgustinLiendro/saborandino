@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Recepciones y Pesaje · {{ organizacion_nombre }}{% endblock %}
+{% block main_class %}contenido-principal-amplio{% endblock %}
 
 {% block content %}
 <div class="seccion-header">
@@ -143,8 +144,8 @@
           <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:right;">TARA</th>
           <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:right;">KILOS NETOS</th>
           <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">HUMEDAD</th>
-          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">LIQUIDACIÓN</th>
-          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">ACCIONES</th>
+          <th class="col-liquidacion" style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">LIQUIDACIÓN</th>
+          <th class="col-acciones" style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">ACCIONES</th>
         </tr>
       </thead>
       <tbody>
@@ -168,10 +169,10 @@
             <span style="font-weight:600;">{{ c.tipo_producto.nombre }}</span>
             <div style="font-size:0.78rem; color:var(--texto-secundario);">{{ c.campania.nombre }}</div>
           </td>
-          <td style="padding:14px 18px; color:var(--texto-secundario); font-size:0.92rem; text-align:right;">
+          <td class="col-peso" style="padding:14px 18px; color:var(--texto-secundario); font-size:0.92rem; text-align:right;">
             {{ c.kilos_brutos }} kg
           </td>
-          <td style="padding:14px 18px; color:var(--texto-secundario); font-size:0.92rem; text-align:right;">
+          <td class="col-peso" style="padding:14px 18px; color:var(--texto-secundario); font-size:0.92rem; text-align:right;">
             {{ c.tara }} kg
           </td>
           <td style="padding:14px 18px; font-weight:700; color:var(--verde-principal); font-size:1.02rem; text-align:right;">
@@ -182,7 +183,7 @@
               {{ c.porcentaje_humedad }} %
             </span>
           </td>
-          <td style="padding:14px 18px; text-align:center;">
+          <td class="col-liquidacion" style="padding:14px 18px; text-align:center;">
             {% if c.liquidacion %}
             <a href="{% url 'acopio:liquidacion_detalle' c.liquidacion.id %}" class="pill-tag" style="background:#EBF5E9; color:var(--verde-principal); text-decoration:none; font-weight:700;" title="Ver liquidación {{ c.liquidacion.numero }}">
               &check; {{ c.liquidacion.numero }}
@@ -197,7 +198,7 @@
             </a>
             {% endif %}
           </td>
-          <td style="padding:14px 18px; text-align:center; white-space:nowrap;">
+          <td class="col-acciones" style="padding:14px 18px; text-align:center; white-space:nowrap;">
             <a href="{% url 'acopio:recepcion_detalle' c.id %}" class="btn btn-secundario" style="padding:6px 12px; font-size:0.85rem; display:inline-flex; align-items:center; gap:4px;">
               <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
               Ver / Imprimir

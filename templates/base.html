@@ -229,7 +229,7 @@
   </header>
 
   <!-- Contenido Central -->
-  <main id="contenido" class="contenido-principal" tabindex="-1">
+  <main id="contenido" class="contenido-principal {% block main_class %}{% endblock %}" tabindex="-1">
     <!-- Mensajes Flash de Estado -->
     {% if messages %}
     <div class="mensajes-flotantes">

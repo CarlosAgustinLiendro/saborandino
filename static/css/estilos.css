@@ -467,6 +467,10 @@ p {
   padding: 32px 24px 60px 24px;
 }
 
+.contenido-principal-amplio {
+  max-width: 1600px;
+}
+
 /* Avisos / Notificaciones Flash */
 .mensajes-flotantes {
   margin-bottom: 24px;
@@ -1292,6 +1296,34 @@ p {
 
 .tabla-admin .col-estado {
   text-align: center;
+  white-space: nowrap;
+}
+
+.tabla-admin .col-liquidacion {
+  min-width: 130px;
+  white-space: nowrap;
+}
+
+.tabla-admin .col-peso {
+  white-space: nowrap;
+}
+
+.tabla-admin .col-acciones {
+  min-width: 190px;
+  white-space: nowrap;
+}
+
+.tabla-reportes-recepciones .col-comprobante a,
+.tabla-reportes-liquidaciones .col-comprobante a {
+  color: var(--verde-principal);
+}
+
+.tabla-reportes-recepciones .col-peso {
+  white-space: nowrap;
+}
+
+.tabla-reportes-recepciones .col-materia {
+  min-width: 160px;
   white-space: nowrap;
 }
 
