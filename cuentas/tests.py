@@ -1,7 +1,10 @@
 from django.contrib.admin.models import LogEntry
+from django.contrib.auth.tokens import default_token_generator
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from .models import Usuario
 
 
@@ -159,6 +162,40 @@ class CuentasTests(TestCase):
         self.client.force_login(self.admin)
         Usuario.objects.filter(pk=self.admin.pk).update(is_active=False)
         self.assertEqual(self.client.get(reverse("inicio:home")).status_code, 302)
+
+    @override_settings(DEBUG=False)
+    def test_recuperacion_no_muestra_el_enlace_fuera_de_desarrollo(self):
+        response = self.client.post(
+            reverse("cuentas:reestablecer"), {"email": "admin"}, follow=True
+        )
+        self.assertContains(response, "Revisá tu correo")
+        self.assertNotContains(response, "/cuentas/reestablecer/confirmar/")
+        self.assertNotIn("demo_reset_link", self.client.session)
+
+    @override_settings(DEBUG=True)
+    def test_recuperacion_en_desarrollo_solo_para_cuentas_activas(self):
+        self.client.post(reverse("cuentas:reestablecer"), {"email": "alumna"})
+        self.assertNotIn("demo_reset_link", self.client.session)
+        self.client.post(reverse("cuentas:reestablecer"), {"email": "admin"})
+        self.assertIn("demo_reset_link", self.client.session)
+
+    def test_recuperacion_no_reactiva_cuentas_rechazadas(self):
+        Usuario.objects.filter(pk=self.usuario.pk).update(estado="rechazado")
+        self.usuario.refresh_from_db()
+        url = reverse(
+            "cuentas:reestablecer_confirmar",
+            args=[
+                urlsafe_base64_encode(force_bytes(self.usuario.pk)),
+                default_token_generator.make_token(self.usuario),
+            ],
+        )
+        self.client.post(
+            url, {"password1": "Otra-segura-782!", "password2": "Otra-segura-782!"}
+        )
+        self.usuario.refresh_from_db()
+        self.assertFalse(self.usuario.is_active)
+        self.assertEqual(self.usuario.estado, "rechazado")
+        self.assertFalse(self.usuario.check_password("Otra-segura-782!"))
 
     def test_no_redireccion_abierta(self):
         response = self.client.post(

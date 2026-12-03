@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
@@ -59,8 +60,10 @@ def reestablecer_password(request):
         if not identificador:
             error = "Por favor, ingresá tu usuario o correo electrónico registrado."
         else:
+            # Solo las cuentas habilitadas recuperan la clave: una pendiente, rechazada o dada de baja no
             usuario = Usuario.objects.filter(
-                Q(email__iexact=identificador) | Q(username__iexact=identificador)
+                Q(email__iexact=identificador) | Q(username__iexact=identificador),
+                is_active=True,
             ).first()
             link_generado = None
 
@@ -94,13 +97,12 @@ def reestablecer_password(request):
                 except Exception:
                     pass
 
-                # Guardamos el enlace en sesión para facilitar pruebas directas en entorno local
-                request.session["demo_reset_link"] = link_generado
-                request.session["demo_reset_email"] = usuario.email
+                # Solo en desarrollo (DEBUG) se muestra el enlace en pantalla, para probar sin servidor de correo
+                if settings.DEBUG:
+                    request.session["demo_reset_link"] = link_generado
+                    request.session["demo_reset_email"] = usuario.email
 
             return redirect(f"{reverse('cuentas:reestablecer_enviado')}?email={identificador}")
-
-    return render(request, "cuentas/reestablecer.html", {"error": error})
 
     return render(request, "cuentas/reestablecer.html", {"error": error})
 
@@ -128,7 +130,11 @@ def reestablecer_confirmar(request, uidb64, token):
     except (TypeError, ValueError, OverflowError, Usuario.DoesNotExist):
         usuario = None
 
-    if usuario is None or not default_token_generator.check_token(usuario, token):
+    if (
+        usuario is None
+        or not usuario.is_active
+        or not default_token_generator.check_token(usuario, token)
+    ):
         return render(request, "cuentas/reestablecer_invalido.html")
 
     error = None
@@ -144,8 +150,6 @@ def reestablecer_confirmar(request, uidb64, token):
             error = "La nueva contraseña debe tener al menos 10 caracteres."
         else:
             usuario.set_password(password1)
-            usuario.is_active = True
-            usuario.estado = "aprobado"
             usuario.save()
             request.session.pop("demo_reset_link", None)
             request.session.pop("demo_reset_email", None)
