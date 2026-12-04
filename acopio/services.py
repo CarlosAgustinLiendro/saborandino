@@ -27,11 +27,14 @@ def asignacion_fifo(comprobante):
     los revisa: si uno resultara duplicado, no debe retener anticipos de los comprobantes válidos.
     """
     pendientes = ComprobanteAcopio.objects.filter(
-        productor=comprobante.productor, liquidacion__isnull=True, pendiente_revision=False
+        productor=comprobante.productor,
+        liquidacion__isnull=True,
+        pendiente_revision=False,
+        anulado=False,
     ).order_by("fecha", "id")
     cola = deque()
     for anticipo in Anticipo.objects.filter(
-        productor=comprobante.productor, imputado=False
+        productor=comprobante.productor, imputado=False, anulado=False
     ).order_by("fecha", "id"):
         saldo = anticipo.saldo_pendiente
         if saldo > 0:

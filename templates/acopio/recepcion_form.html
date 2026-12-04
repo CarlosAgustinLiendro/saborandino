@@ -325,22 +325,77 @@
     abrirModal('modal-contingencia');
   }
 
+  function fechaLocalISO() {
+    const hoy = new Date();
+    const anio = hoy.getFullYear();
+    const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+    const dia = String(hoy.getDate()).padStart(2, '0');
+    return `${anio}-${mes}-${dia}`;
+  }
+
   function guardarSinConexion() {
     const form = document.getElementById('form-recepcion');
     const datos = Object.fromEntries(new FormData(form));
     delete datos.csrfmiddlewaretoken;
-    if (!datos.productor || !datos.tipo_producto || !datos.campania || !datos.kilos_brutos || !datos.tara) {
+    const hoyStr = fechaLocalISO();
+
+    if (
+      !datos.productor ||
+      !datos.tipo_producto ||
+      !datos.campania ||
+      !datos.fecha ||
+      !(datos.procedencia || '').trim() ||
+      datos.kilos_brutos === '' ||
+      datos.tara === '' ||
+      datos.porcentaje_humedad === undefined ||
+      datos.porcentaje_humedad === ''
+    ) {
       mostrarAvisoContingencia({
         titulo: 'Faltan datos obligatorios',
-        mensaje: 'Completá productor, materia prima, campaña, kilos brutos y tara antes de guardar.',
+        mensaje: 'Completá productor, materia prima, campaña, fecha, procedencia, kilos brutos, tara y porcentaje de humedad antes de guardar.',
         tipo: 'aviso',
       });
       return false;
     }
+
+    if (datos.fecha > hoyStr) {
+      mostrarAvisoContingencia({
+        titulo: 'Fecha inválida',
+        mensaje: 'La fecha de recepción no puede ser futura.',
+        tipo: 'aviso',
+      });
+      return false;
+    }
+
+    const bruto = parseFloat(datos.kilos_brutos);
+    const tara = parseFloat(datos.tara);
+    if (Number.isNaN(bruto) || Number.isNaN(tara) || bruto <= 0 || tara < 0 || bruto <= tara) {
+      mostrarAvisoContingencia({
+        titulo: 'Pesaje inválido',
+        mensaje: 'Los kilos brutos deben ser mayores que cero y superar la tara del vehículo.',
+        tipo: 'aviso',
+      });
+      return false;
+    }
+
+    const humedad = parseFloat(datos.porcentaje_humedad);
+    if (Number.isNaN(humedad) || humedad < 0 || humedad > 100) {
+      mostrarAvisoContingencia({
+        titulo: 'Humedad inválida',
+        mensaje: 'El porcentaje de humedad debe estar comprendido entre 0% y 100%.',
+        tipo: 'aviso',
+      });
+      return false;
+    }
+
     datos.uuid_local = nuevoUUID();
     datos.fecha_hora_pesaje = new Date().toISOString();
     localStorage.setItem(CLAVE_CONTINGENCIA + datos.uuid_local, JSON.stringify(datos));
     form.reset();
+    const inputFecha = document.getElementById('id_fecha');
+    if (inputFecha && !inputFecha.value) {
+      inputFecha.value = hoyStr;
+    }
     recalcularKilosNetos();
     actualizarPendientes();
     mostrarAvisoContingencia({

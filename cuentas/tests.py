@@ -237,3 +237,21 @@ class CuentasTests(TestCase):
         self.assertContains(
             self.client.get(reverse("cuentas:login")), "Organización de ejemplo"
         )
+
+    def test_admin_incluye_campo_rol_y_gerente_asigna_perfil_en_solicitudes(self):
+        from django.contrib import admin as django_admin
+        from .admin import UsuarioAdmin
+
+        self.assertIn("rol", UsuarioAdmin.list_display)
+        self.assertIn("rol", UsuarioAdmin.list_filter)
+        self.assertTrue(any("rol" in opts["fields"] for _, opts in UsuarioAdmin.fieldsets))
+        self.assertIn(Usuario, django_admin.site._registry)
+
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse("cuentas:resolver", args=[self.usuario.pk]),
+            {"accion": "aprobar", "rol": "administracion"},
+        )
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.is_active)
+        self.assertEqual(self.usuario.rol, "administracion")

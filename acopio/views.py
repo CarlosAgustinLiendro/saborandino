@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime, time
 from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -15,6 +16,9 @@ from .forms import (
     PrecioReferenciaForm,
     ProductorForm,
     RectificacionForm,
+    CampaniaForm,
+    TipoMateriaPrimaForm,
+    AnulacionForm,
 )
 from .models import (
     ComprobanteAcopio,
@@ -57,7 +61,8 @@ def recepciones_lista(request):
     if campania_id:
         qs = qs.filter(campania_id=campania_id)
 
-    total_kilos = qs.aggregate(total=Sum("kilos_netos"))["total"] or 0
+    total_kilos = qs.filter(anulado=False).aggregate(total=Sum("kilos_netos"))["total"] or 0
+    total_activos = qs.filter(anulado=False).count()
 
     return render(
         request,
@@ -65,6 +70,7 @@ def recepciones_lista(request):
         {
             "comprobantes": qs,
             "total_kilos": total_kilos,
+            "total_activos": total_activos,
             "campanias": Campania.objects.all(),
             "campania_actual": campania_id,
         },
@@ -92,14 +98,24 @@ def recepcion_crear(request):
             comprobante.usuario_responsable = request.user
             comprobante.uuid_local = uuid_local
             comprobante.origen_offline = sincronizacion or request.POST.get("origen_offline") == "1"
-            # La fecha y hora del dispositivo solo vale para recepciones sincronizadas, y nunca en el futuro
+            # La fecha y hora del dispositivo solo vale para recepciones sincronizadas, y nunca en el futuro.
+            # Si la recepción es de un día anterior, se toma el precio vigente de esa fecha.
             ahora = timezone.now()
-            pesaje = form.cleaned_data.get("fecha_hora_pesaje") if sincronizacion else None
-            comprobante.fecha_hora_pesaje = min(pesaje, ahora) if pesaje else ahora
+            hoy = timezone.localdate(ahora)
+            fin_fecha_comprobante = timezone.make_aware(
+                datetime.combine(comprobante.fecha, time.max)
+            )
+            if sincronizacion and form.cleaned_data.get("fecha_hora_pesaje"):
+                pesaje = min(form.cleaned_data["fecha_hora_pesaje"], ahora)
+                comprobante.fecha_hora_pesaje = pesaje
+                momento_precio = min(pesaje, fin_fecha_comprobante)
+            else:
+                comprobante.fecha_hora_pesaje = ahora
+                momento_precio = ahora if comprobante.fecha == hoy else fin_fecha_comprobante
 
-            # Precio de referencia vigente al momento del pesaje (SR1)
+            # Precio de referencia vigente a la fecha de la recepción / pesaje (SR1)
             precio_ref = PrecioReferencia.vigente(
-                comprobante.tipo_producto, comprobante.campania, comprobante.fecha_hora_pesaje
+                comprobante.tipo_producto, comprobante.campania, momento_precio
             )
             if precio_ref is None:
                 form.add_error(
@@ -124,6 +140,7 @@ def recepcion_crear(request):
                         fecha=comprobante.fecha,
                         kilos_netos=comprobante.kilos_brutos - comprobante.tara,
                         liquidacion__isnull=True,
+                        anulado=False,
                     )
                     if not comprobante.origen_offline:
                         parecidos = parecidos.filter(origen_offline=True)
@@ -160,7 +177,7 @@ def recepcion_crear(request):
         if sincronizacion:
             return JsonResponse({"ok": False, "errores": form.errors.get_json_data()}, status=400)
     else:
-        form = ComprobanteAcopioForm(initial={"fecha": timezone.now().date(), "procedencia": "Cachi, Salta"})
+        form = ComprobanteAcopioForm(initial={"fecha": timezone.localdate(), "procedencia": "Cachi, Salta"})
 
     return render(request, "acopio/recepcion_form.html", {"form": form})
 
@@ -197,7 +214,7 @@ def recepcion_revisar(request, pk):
     usuario = request.user
     if not (usuario.es_socio_gerente or usuario.rol in ("acopiador", "responsable_compras")):
         raise PermissionDenied("Solo el personal de acopio puede revisar posibles cargas dobles.")
-    comprobante = get_object_or_404(ComprobanteAcopio, pk=pk, pendiente_revision=True)
+    comprobante = get_object_or_404(ComprobanteAcopio, pk=pk, pendiente_revision=True, anulado=False)
     nota = request.POST.get("nota", "").strip()
     if not nota:
         messages.error(request, "Indicá el resultado de la revisión antes de confirmarla.")
@@ -227,6 +244,9 @@ def recepcion_rectificar(request, pk):
         raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden rectificar comprobantes.")
 
     comprobante = get_object_or_404(ComprobanteAcopio, pk=pk)
+    if comprobante.anulado:
+        messages.error(request, "No se puede rectificar un comprobante anulado.")
+        return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
     if hasattr(comprobante, "liquidacion") and not usuario.es_socio_gerente:
         raise PermissionDenied("El comprobante ya fue liquidado: la rectificación requiere al Socio Gerente.")
     if request.method == "POST":
@@ -257,6 +277,64 @@ def recepcion_rectificar(request, pk):
     return render(request, "acopio/recepcion_rectificar.html", {"form": form, "comprobante": comprobante})
 
 
+@login_required
+def recepcion_anular(request, pk):
+    """Anulación lógica de un comprobante de acopio (por ejemplo, carga repetida no liquidada)."""
+    if not request.user.puede_anular_recepcion:
+        raise PermissionDenied("Solo el personal de acopio, Compras o el Socio Gerente pueden anular recepciones.")
+
+    comprobante = get_object_or_404(ComprobanteAcopio, pk=pk)
+    if hasattr(comprobante, "liquidacion"):
+        messages.error(request, "No se puede anular un comprobante que ya fue liquidado.")
+        return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
+    if comprobante.anulado:
+        messages.info(request, f"El comprobante {comprobante.numero} ya se encuentra anulado.")
+        return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
+
+    if request.method == "POST":
+        form = AnulacionForm(request.POST)
+        if form.is_valid():
+            motivo = form.cleaned_data["motivo_anulacion"]
+            with transaction.atomic():
+                comprobante.anulado = True
+                comprobante.pendiente_revision = False
+                comprobante.motivo_anulacion = motivo
+                comprobante.save(update_fields=["anulado", "pendiente_revision", "motivo_anulacion"])
+
+                # Si había otro comprobante marcado como posible carga doble y ahora quedó solo uno activo,
+                # se libera de la marca de revisión pendiente.
+                restantes = ComprobanteAcopio.objects.filter(
+                    productor=comprobante.productor,
+                    fecha=comprobante.fecha,
+                    kilos_netos=comprobante.kilos_netos,
+                    liquidacion__isnull=True,
+                    anulado=False,
+                )
+                if restantes.count() == 1:
+                    restantes.filter(pendiente_revision=True).update(pendiente_revision=False)
+
+            registrar_historial(
+                request.user,
+                "RECEPCION_ANULAR",
+                "Recepción y Pesaje",
+                f"Anulación de comprobante {comprobante.numero} ({comprobante.productor.nombre_completo}, {comprobante.kilos_netos} kg). Motivo: {motivo}",
+                comprobante.numero,
+            )
+            messages.success(
+                request,
+                f"Comprobante {comprobante.numero} anulado correctamente. Sus kilos dejaron de sumarse en los totales.",
+            )
+            return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
+    else:
+        form = AnulacionForm()
+
+    return render(
+        request,
+        "acopio/recepcion_anular.html",
+        {"form": form, "comprobante": comprobante},
+    )
+
+
 # ==============================================================================
 # PROCESO 4: ANTICIPOS EN EFECTIVO
 # ==============================================================================
@@ -264,24 +342,33 @@ def recepcion_rectificar(request, pk):
 @login_required
 def anticipos_lista(request):
     """Consulta de anticipos registrados por productor y estado de imputación."""
-    qs = Anticipo.objects.select_related("productor", "usuario_registro").all()
+    qs = Anticipo.objects.select_related("productor", "usuario_registro").prefetch_related("imputaciones").all()
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(
             Q(productor__nombre_completo__icontains=q) | Q(numero__icontains=q)
         )
 
-    total_anticipos = qs.aggregate(total=Sum("importe"))["total"] or 0
+    total_anticipos = qs.filter(anulado=False).aggregate(total=Sum("importe"))["total"] or 0
+    activos_count = qs.filter(anulado=False).count()
     return render(
         request,
         "acopio/anticipos_lista.html",
-        {"anticipos": qs, "total_anticipos": total_anticipos},
+        {
+            "anticipos": qs,
+            "total_anticipos": total_anticipos,
+            "anticipos_activos_count": activos_count,
+            "puede_gestionar_anticipos": request.user.puede_gestionar_anticipos,
+        },
     )
 
 
 @login_required
 def anticipo_crear(request):
-    """Registro de anticipo en efectivo a productor."""
+    """Registro de anticipo en efectivo a productor (solo Compras y Acopio o Socio Gerente)."""
+    if not request.user.puede_gestionar_anticipos:
+        raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden registrar anticipos.")
+
     if request.method == "POST":
         form = AnticipoForm(request.POST)
         if form.is_valid():
@@ -304,13 +391,91 @@ def anticipo_crear(request):
             )
             return redirect("acopio:anticipos_lista")
     else:
-        initial = {"fecha": timezone.now().date()}
+        initial = {"fecha": timezone.localdate()}
         productor_id = request.GET.get("productor")
         if productor_id:
             initial["productor"] = productor_id
         form = AnticipoForm(initial=initial)
 
     return render(request, "acopio/anticipo_form.html", {"form": form})
+
+
+@login_required
+def anticipo_editar(request, pk):
+    """Edición de un anticipo mientras no haya sido descontado ni anulado."""
+    if not request.user.puede_gestionar_anticipos:
+        raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden editar anticipos.")
+
+    anticipo = get_object_or_404(Anticipo, pk=pk)
+    if anticipo.anulado:
+        messages.error(request, f"El anticipo {anticipo.numero} está anulado y no puede editarse.")
+        return redirect("acopio:anticipos_lista")
+    if anticipo.fue_descontado:
+        messages.error(
+            request,
+            f"El anticipo {anticipo.numero} ya fue descontado en una liquidación y no puede editarse.",
+        )
+        return redirect("acopio:anticipos_lista")
+
+    if request.method == "POST":
+        anterior = f"Productor: {anticipo.productor.nombre_completo}, Fecha: {anticipo.fecha}, Importe: ${anticipo.importe}"
+        form = AnticipoForm(request.POST, instance=anticipo)
+        if form.is_valid():
+            editado = form.save()
+            nuevo = f"Productor: {editado.productor.nombre_completo}, Fecha: {editado.fecha}, Importe: ${editado.importe}"
+            registrar_historial(
+                request.user,
+                "ANTICIPO_EDITAR",
+                "Anticipos",
+                f"Edición de anticipo {editado.numero}. Antes: [{anterior}] -> Ahora: [{nuevo}]",
+                editado.numero,
+            )
+            messages.success(request, f"Anticipo {editado.numero} actualizado correctamente.")
+            return redirect("acopio:anticipos_lista")
+    else:
+        form = AnticipoForm(instance=anticipo)
+
+    return render(request, "acopio/anticipo_form.html", {"form": form, "anticipo": anticipo})
+
+
+@login_required
+def anticipo_anular(request, pk):
+    """Anulación lógica de un anticipo mientras no haya sido descontado en una liquidación."""
+    if not request.user.puede_gestionar_anticipos:
+        raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden anular anticipos.")
+
+    anticipo = get_object_or_404(Anticipo, pk=pk)
+    if anticipo.anulado:
+        messages.info(request, f"El anticipo {anticipo.numero} ya se encuentra anulado.")
+        return redirect("acopio:anticipos_lista")
+    if anticipo.fue_descontado:
+        messages.error(
+            request,
+            f"El anticipo {anticipo.numero} ya fue descontado en una liquidación y no puede anularse.",
+        )
+        return redirect("acopio:anticipos_lista")
+
+    if request.method == "POST":
+        form = AnulacionForm(request.POST)
+        if form.is_valid():
+            motivo = form.cleaned_data["motivo_anulacion"]
+            anticipo.anulado = True
+            anticipo.motivo_anulacion = motivo
+            anticipo.save(update_fields=["anulado", "motivo_anulacion"])
+
+            registrar_historial(
+                request.user,
+                "ANTICIPO_ANULAR",
+                "Anticipos",
+                f"Anulación de anticipo {anticipo.numero} por ${anticipo.importe} ({anticipo.productor.nombre_completo}). Motivo: {motivo}",
+                anticipo.numero,
+            )
+            messages.success(request, f"Anticipo {anticipo.numero} anulado correctamente.")
+            return redirect("acopio:anticipos_lista")
+    else:
+        form = AnulacionForm()
+
+    return render(request, "acopio/anticipo_anular.html", {"form": form, "anticipo": anticipo})
 
 
 # ==============================================================================
@@ -324,7 +489,12 @@ def liquidaciones_lista(request):
         "comprobante__productor", "comprobante__tipo_producto", "usuario_responsable"
     ).all()
     return render(
-        request, "acopio/liquidaciones_lista.html", {"liquidaciones": liquidaciones}
+        request,
+        "acopio/liquidaciones_lista.html",
+        {
+            "liquidaciones": liquidaciones,
+            "puede_emitir_liquidaciones": request.user.puede_emitir_liquidaciones,
+        },
     )
 
 
@@ -332,12 +502,20 @@ def liquidaciones_lista(request):
 def liquidacion_generar(request, comprobante_id):
     """
     Genera la liquidación para un comprobante de acopio:
+    - Solo Administración o Socio Gerente
     - Bruto = kilos netos * precio de referencia
     - Descuenta los anticipos por orden FIFO: cada anticipo va al comprobante pendiente
       más antiguo y el excedente pasa al siguiente (respuesta Q1 del PO)
     - Vencimiento = recepción + 30 días corridos
     """
+    if not request.user.puede_emitir_liquidaciones:
+        raise PermissionDenied("Solo el personal de Administración o el Socio Gerente pueden emitir liquidaciones.")
+
     comprobante = get_object_or_404(ComprobanteAcopio, pk=comprobante_id)
+
+    if comprobante.anulado:
+        messages.error(request, "No se puede liquidar un comprobante anulado.")
+        return redirect("acopio:recepcion_detalle", pk=comprobante.pk)
 
     if hasattr(comprobante, "liquidacion"):
         messages.info(request, "Este comprobante ya cuenta con una liquidación generada.")
@@ -434,6 +612,142 @@ def precio_guardar(request, pk=None):
 
 
 # ==============================================================================
+# CAMPAÑAS AGRÍCOLAS Y TIPOS DE MATERIA PRIMA
+# ==============================================================================
+
+@login_required
+def campanias_lista(request):
+    campanias = Campania.objects.all()
+    return render(
+        request,
+        "acopio/campanias_lista.html",
+        {
+            "campanias": campanias,
+            "puede_gestionar": request.user.puede_gestionar_maestros,
+        },
+    )
+
+
+@login_required
+def campania_crear(request):
+    if not request.user.puede_gestionar_maestros:
+        raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden crear campañas.")
+    if request.method == "POST":
+        form = CampaniaForm(request.POST)
+        if form.is_valid():
+            campania = form.save()
+            registrar_historial(
+                request.user,
+                "CAMPANIA_GUARDAR",
+                "Campañas",
+                f"Alta de campaña agrícola: {campania.nombre} ({campania.fecha_inicio.strftime('%d/%m/%Y')} - {campania.fecha_fin.strftime('%d/%m/%Y')})",
+                campania.nombre,
+            )
+            messages.success(request, f"Campaña '{campania.nombre}' creada correctamente.")
+            return redirect("acopio:campanias_lista")
+    else:
+        form = CampaniaForm()
+    return render(
+        request,
+        "acopio/campania_form.html",
+        {"form": form, "titulo": "Nueva Campaña Agrícola"},
+    )
+
+
+@login_required
+def campania_editar(request, pk):
+    if not request.user.puede_gestionar_maestros:
+        raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden editar campañas.")
+    campania = get_object_or_404(Campania, pk=pk)
+    if request.method == "POST":
+        form = CampaniaForm(request.POST, instance=campania)
+        if form.is_valid():
+            campania = form.save()
+            registrar_historial(
+                request.user,
+                "CAMPANIA_GUARDAR",
+                "Campañas",
+                f"Actualización de campaña agrícola: {campania.nombre} (Activa: {'Sí' if campania.activa else 'No'})",
+                campania.nombre,
+            )
+            messages.success(request, f"Campaña '{campania.nombre}' actualizada correctamente.")
+            return redirect("acopio:campanias_lista")
+    else:
+        form = CampaniaForm(instance=campania)
+    return render(
+        request,
+        "acopio/campania_form.html",
+        {"form": form, "campania": campania, "titulo": f"Editar Campaña · {campania.nombre}"},
+    )
+
+
+@login_required
+def materias_lista(request):
+    materias = TipoMateriaPrima.objects.all()
+    return render(
+        request,
+        "acopio/materias_lista.html",
+        {
+            "materias": materias,
+            "puede_gestionar": request.user.puede_gestionar_maestros,
+        },
+    )
+
+
+@login_required
+def materia_crear(request):
+    if not request.user.puede_gestionar_maestros:
+        raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden crear materias primas.")
+    if request.method == "POST":
+        form = TipoMateriaPrimaForm(request.POST)
+        if form.is_valid():
+            materia = form.save()
+            registrar_historial(
+                request.user,
+                "MATERIA_GUARDAR",
+                "Materias Primas",
+                f"Alta de tipo de materia prima: {materia.nombre}",
+                materia.nombre,
+            )
+            messages.success(request, f"Materia prima '{materia.nombre}' creada correctamente.")
+            return redirect("acopio:materias_lista")
+    else:
+        form = TipoMateriaPrimaForm()
+    return render(
+        request,
+        "acopio/materia_form.html",
+        {"form": form, "titulo": "Nueva Materia Prima"},
+    )
+
+
+@login_required
+def materia_editar(request, pk):
+    if not request.user.puede_gestionar_maestros:
+        raise PermissionDenied("Solo el Responsable de Compras y Acopio o el Socio Gerente pueden editar materias primas.")
+    materia = get_object_or_404(TipoMateriaPrima, pk=pk)
+    if request.method == "POST":
+        form = TipoMateriaPrimaForm(request.POST, instance=materia)
+        if form.is_valid():
+            materia = form.save()
+            registrar_historial(
+                request.user,
+                "MATERIA_GUARDAR",
+                "Materias Primas",
+                f"Actualización de materia prima: {materia.nombre}",
+                materia.nombre,
+            )
+            messages.success(request, f"Materia prima '{materia.nombre}' actualizada correctamente.")
+            return redirect("acopio:materias_lista")
+    else:
+        form = TipoMateriaPrimaForm(instance=materia)
+    return render(
+        request,
+        "acopio/materia_form.html",
+        {"form": form, "materia": materia, "titulo": f"Editar Materia Prima · {materia.nombre}"},
+    )
+
+
+# ==============================================================================
 # PADRÓN Y FICHA INTEGRAL DE PRODUCTORES (Módulo 2)
 # ==============================================================================
 
@@ -503,15 +817,15 @@ def productor_detalle(request, pk):
     """
     productor = get_object_or_404(Productor, pk=pk)
     recepciones = ComprobanteAcopio.objects.filter(productor=productor).select_related(
-        "tipo_producto", "campania"
+        "tipo_producto", "campania", "liquidacion"
     ).order_by("-fecha", "-id")
-    anticipos = Anticipo.objects.filter(productor=productor).select_related("usuario_registro").order_by("-fecha", "-id")
+    anticipos = Anticipo.objects.filter(productor=productor).select_related("usuario_registro").prefetch_related("imputaciones").order_by("-fecha", "-id")
     liquidaciones = Liquidacion.objects.filter(comprobante__productor=productor).select_related("comprobante").order_by("-fecha_liquidacion", "-id")
 
-    total_kilos = recepciones.aggregate(total=Sum("kilos_netos"))["total"] or Decimal("0.00")
-    total_anticipos = anticipos.aggregate(total=Sum("importe"))["total"] or Decimal("0.00")
+    total_kilos = recepciones.filter(anulado=False).aggregate(total=Sum("kilos_netos"))["total"] or Decimal("0.00")
+    total_anticipos = anticipos.filter(anulado=False).aggregate(total=Sum("importe"))["total"] or Decimal("0.00")
     anticipos_pendientes = sum(
-        (a.saldo_pendiente for a in anticipos.filter(imputado=False)), Decimal("0.00")
+        (a.saldo_pendiente for a in anticipos.filter(imputado=False, anulado=False)), Decimal("0.00")
     )
     total_liquidado_bruto = liquidaciones.aggregate(total=Sum("importe_bruto"))["total"] or Decimal("0.00")
     saldo_neto_liquidado = liquidaciones.aggregate(total=Sum("saldo_neto"))["total"] or Decimal("0.00")
@@ -550,8 +864,8 @@ def reportes(request):
     fecha_desde = request.GET.get("fecha_desde", "").strip()
     fecha_hasta = request.GET.get("fecha_hasta", "").strip()
 
-    qs_rec = ComprobanteAcopio.objects.select_related("productor", "tipo_producto", "campania").all()
-    qs_ant = Anticipo.objects.select_related("productor", "usuario_registro").all()
+    qs_rec = ComprobanteAcopio.objects.filter(anulado=False).select_related("productor", "tipo_producto", "campania").all()
+    qs_ant = Anticipo.objects.filter(anulado=False).select_related("productor", "usuario_registro").all()
     qs_liq = Liquidacion.objects.select_related("comprobante__productor", "comprobante__tipo_producto", "comprobante__campania").all()
 
     if productor_id:
@@ -627,7 +941,7 @@ def reportes_exportar_csv(request):
         response["Content-Disposition"] = 'attachment; filename="anticipos_sabor_andino.csv"'
         writer = csv.writer(response, delimiter=";")
         writer.writerow(["Número", "Fecha", "Productor", "CUIT", "Importe ($)", "Autorizado Por", "Registrado Por", "Imputado a Liquidación"])
-        qs = Anticipo.objects.select_related("productor", "usuario_registro").all()
+        qs = Anticipo.objects.filter(anulado=False).select_related("productor", "usuario_registro").all()
         if productor_id:
             qs = qs.filter(productor_id=productor_id)
         if fecha_desde:
@@ -683,7 +997,7 @@ def reportes_exportar_csv(request):
         response["Content-Disposition"] = 'attachment; filename="recepciones_acopio_sabor_andino.csv"'
         writer = csv.writer(response, delimiter=";")
         writer.writerow(["Comprobante", "Fecha", "Productor", "CUIT", "Localidad", "Materia Prima", "Campaña", "Kilos Brutos", "Tara (kg)", "Kilos Netos", "Humedad (%)", "Precio Ref ($/kg)", "Importe Ref ($)", "Estado", "Rectificado"])
-        qs = ComprobanteAcopio.objects.select_related("productor", "tipo_producto", "campania").all()
+        qs = ComprobanteAcopio.objects.filter(anulado=False).select_related("productor", "tipo_producto", "campania").all()
         if productor_id:
             qs = qs.filter(productor_id=productor_id)
         if campania_id:

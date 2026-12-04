@@ -13,15 +13,19 @@ def home(request):
     Panel Principal de Trabajo: Sistema de Recepción y Liquidaciones (P02 y P04)
     Enfocado estrictamente en los módulos y procesos aprobados en el informe técnico.
     """
-    kilos_acopiados = ComprobanteAcopio.objects.aggregate(total=Sum("kilos_netos"))["total"] or 0
-    total_anticipos = Anticipo.objects.aggregate(total=Sum("importe"))["total"] or 0
+    kilos_acopiados = (
+        ComprobanteAcopio.objects.filter(anulado=False).aggregate(total=Sum("kilos_netos"))["total"] or 0
+    )
+    total_anticipos = (
+        Anticipo.objects.filter(anulado=False).aggregate(total=Sum("importe"))["total"] or 0
+    )
     total_liquidado = Liquidacion.objects.aggregate(total=Sum("saldo_neto"))["total"] or 0
 
     return render(
         request,
         "inicio/home.html",
         {
-            "recepciones_count": ComprobanteAcopio.objects.count(),
+            "recepciones_count": ComprobanteAcopio.objects.filter(anulado=False).count(),
             "kilos_acopiados": kilos_acopiados,
             "total_anticipos": total_anticipos,
             "total_liquidado": total_liquidado,
@@ -29,13 +33,13 @@ def home(request):
             "liquidaciones_count": Liquidacion.objects.count(),
             "pendientes": (
                 Usuario.objects.filter(estado="pendiente").count()
-                if request.user.is_superuser
+                if (request.user.es_socio_gerente or request.user.es_responsable_compras)
                 else None
             ),
-            "recepciones_recientes": ComprobanteAcopio.objects.select_related(
+            "recepciones_recientes": ComprobanteAcopio.objects.filter(anulado=False).select_related(
                 "productor", "tipo_producto", "campania"
             ).order_by("-fecha", "-id")[:5],
-            "anticipos_recientes": Anticipo.objects.select_related("productor").order_by(
+            "anticipos_recientes": Anticipo.objects.filter(anulado=False).select_related("productor").order_by(
                 "-fecha", "-id"
             )[:5],
             "liquidaciones_recientes": Liquidacion.objects.select_related(

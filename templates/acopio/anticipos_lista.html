@@ -9,13 +9,14 @@
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap;">
       <a href="{% url 'inicio:home' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al inicio</a>
       <span style="color:var(--borde);">&bull;</span>
-      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Proceso P4 · Administración</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Administración · Anticipos</span>
     </div>
     <h1 class="seccion-titulo">Anticipos en Efectivo a Productores</h1>
     <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem; max-width:70ch;">
       Registro y seguimiento de anticipos de fondos otorgados para labores de cosecha y flete, con imputación automática en liquidaciones.
     </p>
   </div>
+  {% if puede_gestionar_anticipos %}
   <div class="seccion-header-acciones">
     <a href="{% url 'acopio:anticipo_crear' %}" class="btn btn-principal" style="white-space:nowrap;">
       <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -24,7 +25,15 @@
       Registrar Anticipo
     </a>
   </div>
+  {% endif %}
 </div>
+
+{% if not puede_gestionar_anticipos %}
+<div class="aviso-toast" style="background:var(--fondo-superficie); border-left:4px solid var(--naranja); margin-bottom:24px; padding:14px 18px;">
+  <strong style="color:var(--texto);">Permisos por perfil:</strong>
+  Estás consultando los anticipos en modo lectura. Únicamente el Responsable de Compras y Acopio y el Socio Gerente pueden registrar, editar o anular anticipos.
+</div>
+{% endif %}
 
 <!-- Métricas de Anticipos -->
 <div class="kpi-grid" style="margin-bottom:28px;">
@@ -44,7 +53,7 @@
     </div>
     <div class="kpi-datos">
       <span class="kpi-etiqueta">Anticipos Emitidos</span>
-      <span class="kpi-valor">{{ anticipos.count }}</span>
+      <span class="kpi-valor">{{ anticipos_activos_count }}</span>
     </div>
   </div>
 
@@ -109,6 +118,9 @@
           <th>Autorizado por</th>
           <th>Registrado por</th>
           <th class="col-estado">Estado de imputación</th>
+          {% if puede_gestionar_anticipos %}
+          <th style="text-align:center;">Acciones</th>
+          {% endif %}
         </tr>
       </thead>
       <tbody>
@@ -134,7 +146,11 @@
             {{ a.usuario_registro.get_full_name|default:a.usuario_registro.username }}
           </td>
           <td class="col-estado">
-            {% if a.imputado %}
+            {% if a.anulado %}
+            <span class="pill-tag" style="background:#FEE2E2; color:var(--rojo); font-weight:700;" title="{{ a.motivo_anulacion }}">
+              Anulado
+            </span>
+            {% elif a.imputado %}
             <span class="badge-estado badge-estado--imputado">
               <span aria-hidden="true">✓</span> Imputado en liquidación
             </span>
@@ -147,6 +163,16 @@
             {% endif %}
             {% endif %}
           </td>
+          {% if puede_gestionar_anticipos %}
+          <td style="text-align:center; white-space:nowrap;">
+            {% if a.puede_editar_o_anular %}
+            <a href="{% url 'acopio:anticipo_editar' a.pk %}" class="btn btn-secundario btn-sm">Editar</a>
+            <a href="{% url 'acopio:anticipo_anular' a.pk %}" class="btn btn-outline-peligro btn-sm">Anular</a>
+            {% else %}
+            <span style="color:var(--texto-apagado); font-size:0.82rem;">—</span>
+            {% endif %}
+          </td>
+          {% endif %}
         </tr>
         {% endfor %}
       </tbody>
@@ -163,9 +189,11 @@
       Aún no se han concedido anticipos en efectivo a los productores para la presente campaña.
       {% endif %}
     </p>
+    {% if puede_gestionar_anticipos %}
     <a href="{% url 'acopio:anticipo_crear' %}" class="btn btn-principal">
       + Registrar nuevo anticipo
     </a>
+    {% endif %}
   </div>
   {% endif %}
 </div>

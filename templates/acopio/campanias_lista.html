@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Campañas Agrícolas · {{ organizacion_nombre }}{% endblock %}
+
+{% block content %}
+<div class="seccion-header">
+  <div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+      <a href="{% url 'inicio:home' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al inicio</a>
+      <span style="color:var(--borde);">&bull;</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Configuración de Acopio</span>
+    </div>
+    <h1 class="seccion-titulo">Campañas Agrícolas</h1>
+    <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
+      Administración de campañas de cosecha. Solo las campañas activas aparecen disponibles para nuevas recepciones y precios.
+    </p>
+  </div>
+  {% if puede_gestionar %}
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a href="{% url 'acopio:campania_crear' %}" class="btn btn-principal">
+      + Nueva Campaña
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="panel-contenedor" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); overflow:hidden; box-shadow:var(--sombra-sm);">
+  <div style="padding:18px 22px; border-bottom:1px solid var(--borde); display:flex; justify-content:space-between; align-items:center;">
+    <h3 style="font-size:1.15rem; font-weight:700; margin:0; color:var(--texto);">
+      Listado de Campañas
+    </h3>
+    <span class="pill-tag">{{ campanias.count }} registradas</span>
+  </div>
+
+  {% if campanias %}
+  <div style="overflow-x:auto;">
+    <table class="tabla-admin" style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="background-color:var(--fondo-hover); text-align:left; border-bottom:1px solid var(--borde);">
+          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">NOMBRE</th>
+          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">INICIO</th>
+          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">FIN</th>
+          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">ESTADO</th>
+          {% if puede_gestionar %}
+          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">ACCIONES</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in campanias %}
+        <tr style="border-bottom:1px solid var(--borde);">
+          <td style="padding:14px 18px; font-weight:700; color:var(--texto);">{{ c.nombre }}</td>
+          <td style="padding:14px 18px; color:var(--texto-secundario);">{{ c.fecha_inicio|date:"d/m/Y" }}</td>
+          <td style="padding:14px 18px; color:var(--texto-secundario);">{{ c.fecha_fin|date:"d/m/Y" }}</td>
+          <td style="padding:14px 18px; text-align:center;">
+            {% if c.activa %}
+            <span class="pill-tag" style="background:#EBF5E9; color:var(--verde-principal); font-weight:700;">Activa</span>
+            {% else %}
+            <span class="pill-tag" style="background:#FEE2E2; color:var(--rojo); font-weight:700;">Inactiva</span>
+            {% endif %}
+          </td>
+          {% if puede_gestionar %}
+          <td style="padding:14px 18px; text-align:center;">
+            <a href="{% url 'acopio:campania_editar' c.pk %}" class="btn btn-secundario btn-sm">Editar</a>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="padding:48px 24px; text-align:center; color:var(--texto-secundario);">
+    <p>No hay campañas agrícolas registradas.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

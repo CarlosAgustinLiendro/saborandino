@@ -55,6 +55,7 @@ class AcopioFlujosPrincipalesTests(TestCase):
             tipo_producto=self.tipo_producto,
             campania=self.campania,
             precio_por_kg=Decimal("2850.00"),
+            vigente_desde=timezone.make_aware(datetime(2026, 1, 1, 8, 0)),
             fijado_por=self.gerente,
         )
 
@@ -121,7 +122,7 @@ class AcopioFlujosPrincipalesTests(TestCase):
         self.assertEqual(resp_detalle.status_code, 200)
         self.assertContains(resp_detalle, "COMPROBANTE DE ACOPIO")
         self.assertContains(resp_detalle, "REC-2026-001")
-        self.assertContains(resp_detalle, "2500")
+        self.assertContains(resp_detalle, "2.500")
 
     def test_precios_referencia_restringido_a_socio_gerente(self):
         """Solo el Socio Gerente (superuser) puede fijar o modificar precios."""
@@ -578,7 +579,7 @@ class AcopioFlujosPrincipalesTests(TestCase):
         )
         self.assertEqual(resp_pantalla.status_code, 200)
         self.assertContains(resp_pantalla, "REC-2026-CSV1")
-        self.assertContains(resp_pantalla, "3000")
+        self.assertContains(resp_pantalla, "3.000")
 
         # 2. Descarga del archivo CSV exportado
         resp_csv = client.get(
@@ -894,3 +895,323 @@ class RespuestasProductOwnerTests(TestCase):
         self.assertEqual(self.cliente(administracion).get(url).status_code, 200)
         self.assertEqual(self.cliente(self.compras).get(url).status_code, 403)
         self.assertEqual(self.cliente(self.acopiador).get(url).status_code, 403)
+
+
+class CorreccionesDevolucionFinalTests(TestCase):
+    """Pruebas de las correcciones de la devolución final (CRUDs, permisos, fechas y offline)."""
+
+    def setUp(self):
+        self.gerente = User.objects.create_superuser(
+            username="gerente_corr", email="gerente_corr@saborandino.com", password="GerentePassword2026!"
+        )
+        self.compras = User.objects.create_user(
+            username="compras_corr", email="compras_corr@saborandino.com", password="ComprasPassword2026!",
+            is_active=True, estado="aprobado", rol="responsable_compras",
+        )
+        self.acopiador = User.objects.create_user(
+            username="acop_corr", email="acop_corr@saborandino.com", password="AcopiadorPassword2026!",
+            is_active=True, estado="aprobado", rol="acopiador",
+        )
+        self.admin_user = User.objects.create_user(
+            username="admin_corr", email="admin_corr@saborandino.com", password="AdminPassword2026!",
+            is_active=True, estado="aprobado", rol="administracion",
+        )
+        self.productor = Productor.objects.create(
+            nombre_completo="Finca Activa", cuit="20-30111222-3", localidad="Cachi, Salta", activo=True
+        )
+        self.productor_baja = Productor.objects.create(
+            nombre_completo="Productor Inactivo", cuit="20-30999888-7", localidad="Molinos, Salta", activo=False
+        )
+        self.campania = Campania.objects.create(
+            nombre="Campaña Activa 2026", fecha_inicio=date(2026, 1, 1), fecha_fin=date(2026, 12, 31), activa=True
+        )
+        self.campania_inactiva = Campania.objects.create(
+            nombre="Campaña Cerrada 2025", fecha_inicio=date(2025, 1, 1), fecha_fin=date(2025, 6, 30), activa=False
+        )
+        self.tipo = TipoMateriaPrima.objects.create(nombre="Pimiento Test")
+        self.precio_enero = PrecioReferencia.objects.create(
+            tipo_producto=self.tipo, campania=self.campania, precio_por_kg=Decimal("2000.00"),
+            vigente_desde=_momento(2026, 1, 1, 8, 0), fijado_por=self.gerente,
+        )
+        self.precio_abril = PrecioReferencia.objects.create(
+            tipo_producto=self.tipo, campania=self.campania, precio_por_kg=Decimal("3000.00"),
+            vigente_desde=_momento(2026, 4, 1, 8, 0), fijado_por=self.gerente,
+        )
+
+    def cliente(self, usuario):
+        client = Client(SERVER_NAME="localhost")
+        client.force_login(usuario)
+        return client
+
+    def test_hu07_formulario_recepcion_muestra_fecha_del_dia(self):
+        resp = self.cliente(self.acopiador).get(reverse("acopio:recepcion_crear"))
+        self.assertEqual(resp.status_code, 200)
+        hoy_iso = timezone.localdate().isoformat()
+        self.assertContains(resp, f'value="{hoy_iso}"')
+
+    def test_productor_baja_campania_inactiva_y_cuit_unico(self):
+        # Productor inactivo y campaña inactiva no aparecen ni se aceptan en recepciones ni anticipos
+        resp_rec = self.cliente(self.acopiador).get(reverse("acopio:recepcion_crear"))
+        self.assertNotContains(resp_rec, "Productor Inactivo")
+        self.assertNotContains(resp_rec, "Campaña Cerrada 2025")
+
+        bad_rec = self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {
+                "productor": self.productor_baja.id,
+                "tipo_producto": self.tipo.id,
+                "campania": self.campania.id,
+                "fecha": "2026-03-10",
+                "procedencia": "Cachi",
+                "kilos_brutos": "1200.00",
+                "tara": "200.00",
+                "porcentaje_humedad": "10.0",
+            },
+        )
+        self.assertEqual(bad_rec.status_code, 200)
+        self.assertEqual(ComprobanteAcopio.objects.count(), 0)
+
+        bad_camp = self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {
+                "productor": self.productor.id,
+                "tipo_producto": self.tipo.id,
+                "campania": self.campania_inactiva.id,
+                "fecha": "2026-03-10",
+                "procedencia": "Cachi",
+                "kilos_brutos": "1200.00",
+                "tara": "200.00",
+                "porcentaje_humedad": "10.0",
+            },
+        )
+        self.assertEqual(bad_camp.status_code, 200)
+        self.assertEqual(ComprobanteAcopio.objects.count(), 0)
+
+        resp_ant = self.cliente(self.compras).get(reverse("acopio:anticipo_crear"))
+        self.assertNotContains(resp_ant, "Productor Inactivo")
+
+        # CUIT duplicado rechazado
+        dup = self.cliente(self.compras).post(
+            reverse("acopio:productor_crear"),
+            {"nombre_completo": "Otro Productor", "cuit": "20-30111222-3", "localidad": "Cachi", "activo": True},
+        )
+        self.assertEqual(dup.status_code, 200)
+        self.assertIn("cuit", dup.context["form"].errors)
+        self.assertFalse(Productor.objects.filter(nombre_completo="Otro Productor").exists())
+
+    def test_fechas_futuras_rechazadas_y_precio_de_fecha_en_recepcion_anterior(self):
+        maniana = (timezone.localdate() + timedelta(days=1)).isoformat()
+
+        # Fecha futura en recepción online -> rechazada
+        resp_fut_rec = self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {
+                "productor": self.productor.id, "tipo_producto": self.tipo.id, "campania": self.campania.id,
+                "fecha": maniana, "procedencia": "Cachi", "kilos_brutos": "1100.00", "tara": "100.00",
+                "porcentaje_humedad": "10.0",
+            },
+        )
+        self.assertEqual(resp_fut_rec.status_code, 200)
+        self.assertIn("fecha", resp_fut_rec.context["form"].errors)
+
+        # Fecha futura en anticipo -> rechazada
+        resp_fut_ant = self.cliente(self.compras).post(
+            reverse("acopio:anticipo_crear"),
+            {"productor": self.productor.id, "fecha": maniana, "importe": "50000.00", "autorizado_por": "Roberto Zerpa"},
+        )
+        self.assertEqual(resp_fut_ant.status_code, 200)
+        self.assertIn("fecha", resp_fut_ant.context["form"].errors)
+
+        # Recepción online de un día anterior toma el precio vigente en esa fecha (2000, no 3000 de hoy)
+        resp_pasado = self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {
+                "productor": self.productor.id, "tipo_producto": self.tipo.id, "campania": self.campania.id,
+                "fecha": "2026-03-15", "procedencia": "Cachi", "kilos_brutos": "1100.00", "tara": "100.00",
+                "porcentaje_humedad": "10.0",
+            },
+        )
+        self.assertEqual(resp_pasado.status_code, 302)
+        comp = ComprobanteAcopio.objects.get(fecha=date(2026, 3, 15))
+        self.assertEqual(comp.precio_referencia, Decimal("2000.00"))
+
+    def test_permisos_hu08_anticipos_y_liquidaciones_por_perfil(self):
+        comp = ComprobanteAcopio.objects.create(
+            numero="REC-PERM-1", productor=self.productor, tipo_producto=self.tipo, campania=self.campania,
+            fecha=date(2026, 3, 10), kilos_brutos=Decimal("1100.00"), tara=Decimal("100.00"),
+            precio_referencia=Decimal("2000.00"), usuario_responsable=self.acopiador,
+        )
+        datos_ant = {
+            "productor": self.productor.id, "fecha": "2026-03-01", "importe": "10000.00",
+            "autorizado_por": "Roberto Zerpa (Socio Gerente)",
+        }
+
+        # Anticipos: solo Compras y Socio Gerente; Acopiador y Administración -> 403
+        self.assertEqual(self.cliente(self.acopiador).get(reverse("acopio:anticipo_crear")).status_code, 403)
+        self.assertEqual(self.cliente(self.acopiador).post(reverse("acopio:anticipo_crear"), datos_ant).status_code, 403)
+        self.assertEqual(self.cliente(self.admin_user).get(reverse("acopio:anticipo_crear")).status_code, 403)
+        self.assertEqual(self.cliente(self.compras).post(reverse("acopio:anticipo_crear"), datos_ant).status_code, 302)
+        self.assertEqual(self.cliente(self.gerente).post(reverse("acopio:anticipo_crear"), datos_ant).status_code, 302)
+
+        ant = Anticipo.objects.first()
+        self.assertEqual(self.cliente(self.acopiador).get(reverse("acopio:anticipo_editar", args=[ant.id])).status_code, 403)
+        self.assertEqual(self.cliente(self.admin_user).get(reverse("acopio:anticipo_anular", args=[ant.id])).status_code, 403)
+
+        # Liquidaciones: solo Administración y Socio Gerente; Acopiador y Compras -> 403
+        liq_url = reverse("acopio:liquidacion_generar", args=[comp.id])
+        self.assertEqual(self.cliente(self.acopiador).get(liq_url).status_code, 403)
+        self.assertEqual(self.cliente(self.compras).get(liq_url).status_code, 403)
+        self.assertEqual(self.cliente(self.admin_user).get(liq_url).status_code, 302)
+        self.assertTrue(Liquidacion.objects.filter(comprobante=comp).exists())
+
+    def test_crud_anticipos_editar_anular_y_bloqueo_si_descontado(self):
+        cli_compras = self.cliente(self.compras)
+        cli_compras.post(
+            reverse("acopio:anticipo_crear"),
+            {"productor": self.productor.id, "fecha": "2026-03-01", "importe": "50000.00",
+             "autorizado_por": "Responsable de Compras y Acopio"},
+        )
+        ant = Anticipo.objects.first()
+
+        # Editar anticipo no descontado
+        resp_edit = cli_compras.post(
+            reverse("acopio:anticipo_editar", args=[ant.id]),
+            {"productor": self.productor.id, "fecha": "2026-03-02", "importe": "75000.00",
+             "autorizado_por": "Roberto Zerpa (Socio Gerente)", "observaciones": "Corregido"},
+        )
+        self.assertEqual(resp_edit.status_code, 302)
+        ant.refresh_from_db()
+        self.assertEqual(ant.importe, Decimal("75000.00"))
+        self.assertTrue(HistorialActividad.objects.filter(accion="ANTICIPO_EDITAR").exists())
+
+        # Anular otro anticipo no descontado y verificar exclusión de totales y FIFO
+        cli_compras.post(
+            reverse("acopio:anticipo_crear"),
+            {"productor": self.productor.id, "fecha": "2026-03-03", "importe": "99999.00",
+             "autorizado_por": "Responsable de Compras y Acopio"},
+        )
+        ant_anular = Anticipo.objects.order_by("-id").first()
+        cli_compras.post(
+            reverse("acopio:anticipo_anular", args=[ant_anular.id]),
+            {"motivo_anulacion": "Duplicado por error"},
+        )
+        ant_anular.refresh_from_db()
+        self.assertTrue(ant_anular.anulado)
+        self.assertEqual(ant_anular.saldo_pendiente, Decimal("0.00"))
+        self.assertTrue(HistorialActividad.objects.filter(accion="ANTICIPO_ANULAR").exists())
+
+        resp_lista = cli_compras.get(reverse("acopio:anticipos_lista"))
+        self.assertEqual(resp_lista.context["total_anticipos"], Decimal("75000.00"))
+
+        # Liquidar comprobante: solo descuenta los 75.000 (no el anulado) y luego bloquea edición/anulación
+        comp = ComprobanteAcopio.objects.create(
+            numero="REC-ANT-BLK", productor=self.productor, tipo_producto=self.tipo, campania=self.campania,
+            fecha=date(2026, 3, 10), kilos_brutos=Decimal("1100.00"), tara=Decimal("100.00"),
+            precio_referencia=Decimal("2000.00"), usuario_responsable=self.acopiador,
+        )
+        self.cliente(self.admin_user).get(reverse("acopio:liquidacion_generar", args=[comp.id]))
+        liq = Liquidacion.objects.get(comprobante=comp)
+        self.assertEqual(liq.total_anticipos, Decimal("75000.00"))
+
+        ant.refresh_from_db()
+        self.assertFalse(ant.puede_editar_o_anular)
+        cli_compras.post(
+            reverse("acopio:anticipo_editar", args=[ant.id]),
+            {"productor": self.productor.id, "fecha": "2026-03-02", "importe": "100.00",
+             "autorizado_por": "Roberto Zerpa (Socio Gerente)"},
+        )
+        cli_compras.post(
+            reverse("acopio:anticipo_anular", args=[ant.id]),
+            {"motivo_anulacion": "Intento inválido"},
+        )
+        ant.refresh_from_db()
+        self.assertEqual(ant.importe, Decimal("75000.00"))
+        self.assertFalse(ant.anulado)
+
+    def test_anular_recepcion_repetida_actualiza_totales_y_desbloquea_valida(self):
+        # Dos recepciones idénticas (una offline) quedan marcadas para revisión
+        self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {
+                "productor": self.productor.id, "tipo_producto": self.tipo.id, "campania": self.campania.id,
+                "fecha": "2026-03-10", "procedencia": "Cachi", "kilos_brutos": "1100.00", "tara": "100.00",
+                "porcentaje_humedad": "10.0", "uuid_local": str(uuid.uuid4()),
+                "fecha_hora_pesaje": "2026-03-10T10:00:00-03:00",
+            },
+            HTTP_X_SINCRONIZACION="1",
+        )
+        self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_crear"),
+            {
+                "productor": self.productor.id, "tipo_producto": self.tipo.id, "campania": self.campania.id,
+                "fecha": "2026-03-10", "procedencia": "Cachi", "kilos_brutos": "1100.00", "tara": "100.00",
+                "porcentaje_humedad": "10.0",
+            },
+        )
+        valida, repetida = list(ComprobanteAcopio.objects.order_by("id"))
+        self.assertTrue(valida.pendiente_revision)
+        self.assertTrue(repetida.pendiente_revision)
+
+        # Administración no puede anular recepciones
+        self.assertEqual(
+            self.cliente(self.admin_user).get(reverse("acopio:recepcion_anular", args=[repetida.id])).status_code,
+            403,
+        )
+
+        # El acopiador anula la repetida
+        resp = self.cliente(self.acopiador).post(
+            reverse("acopio:recepcion_anular", args=[repetida.id]),
+            {"motivo_anulacion": "Carga repetida del mismo camión"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        repetida.refresh_from_db()
+        valida.refresh_from_db()
+        self.assertTrue(repetida.anulado)
+        self.assertFalse(repetida.pendiente_revision)
+        self.assertFalse(valida.pendiente_revision)
+
+        # Totales de recepciones, home y reportes solo suman la válida (1000 kg)
+        resp_lista = self.cliente(self.acopiador).get(reverse("acopio:recepciones_lista"))
+        self.assertEqual(resp_lista.context["total_kilos"], Decimal("1000.00"))
+        self.assertEqual(resp_lista.context["total_activos"], 1)
+
+        resp_home = self.cliente(self.acopiador).get(reverse("inicio:home"))
+        self.assertEqual(resp_home.context["kilos_acopiados"], Decimal("1000.00"))
+
+        resp_rep = self.cliente(self.admin_user).get(reverse("acopio:reportes"))
+        self.assertEqual(resp_rep.context["total_kilos"], Decimal("1000.00"))
+
+        # La anulada no se puede liquidar y la válida sí
+        self.cliente(self.admin_user).get(reverse("acopio:liquidacion_generar", args=[repetida.id]))
+        self.assertFalse(Liquidacion.objects.filter(comprobante=repetida).exists())
+        self.cliente(self.admin_user).get(reverse("acopio:liquidacion_generar", args=[valida.id]))
+        self.assertTrue(Liquidacion.objects.filter(comprobante=valida).exists())
+
+    def test_crud_campanias_y_materias_primas(self):
+        # Acopiador y Administración no pueden crear/editar campañas o materias primas
+        self.assertEqual(self.cliente(self.acopiador).get(reverse("acopio:campania_crear")).status_code, 403)
+        self.assertEqual(self.cliente(self.admin_user).get(reverse("acopio:materia_crear")).status_code, 403)
+
+        cli = self.cliente(self.compras)
+        resp_c = cli.post(
+            reverse("acopio:campania_crear"),
+            {"nombre": "Campaña 2027", "fecha_inicio": "2027-01-10", "fecha_fin": "2027-06-30", "activa": True},
+        )
+        self.assertEqual(resp_c.status_code, 302)
+        camp = Campania.objects.get(nombre="Campaña 2027")
+
+        cli.post(
+            reverse("acopio:campania_editar", args=[camp.id]),
+            {"nombre": "Campaña 2027 Editada", "fecha_inicio": "2027-01-15", "fecha_fin": "2027-07-15", "activa": False},
+        )
+        camp.refresh_from_db()
+        self.assertEqual(camp.nombre, "Campaña 2027 Editada")
+        self.assertFalse(camp.activa)
+
+        resp_m = cli.post(reverse("acopio:materia_crear"), {"nombre": "Azafrán Andino"})
+        self.assertEqual(resp_m.status_code, 302)
+        mat = TipoMateriaPrima.objects.get(nombre="Azafrán Andino")
+
+        cli.post(reverse("acopio:materia_editar", args=[mat.id]), {"nombre": "Azafrán Calchaquí"})
+        mat.refresh_from_db()
+        self.assertEqual(mat.nombre, "Azafrán Calchaquí")

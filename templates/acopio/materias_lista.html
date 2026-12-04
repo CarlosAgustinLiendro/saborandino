@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Materias Primas · {{ organizacion_nombre }}{% endblock %}
+
+{% block content %}
+<div class="seccion-header">
+  <div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+      <a href="{% url 'inicio:home' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al inicio</a>
+      <span style="color:var(--borde);">&bull;</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Configuración de Acopio</span>
+    </div>
+    <h1 class="seccion-titulo">Tipos de Materia Prima</h1>
+    <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
+      Especias, pimientos y hierbas aromáticas habilitadas para el registro de recepciones y precios de referencia.
+    </p>
+  </div>
+  {% if puede_gestionar %}
+  <div>
+    <a href="{% url 'acopio:materia_crear' %}" class="btn btn-principal">
+      + Nueva Materia Prima
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="panel-contenedor" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); overflow:hidden; box-shadow:var(--sombra-sm);">
+  <div style="padding:18px 22px; border-bottom:1px solid var(--borde); display:flex; justify-content:space-between; align-items:center;">
+    <h3 style="font-size:1.15rem; font-weight:700; margin:0; color:var(--texto);">
+      Listado de Materias Primas
+    </h3>
+    <span class="pill-tag">{{ materias.count }} registradas</span>
+  </div>
+
+  {% if materias %}
+  <div style="overflow-x:auto;">
+    <table class="tabla-admin" style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="background-color:var(--fondo-hover); text-align:left; border-bottom:1px solid var(--borde);">
+          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario);">MATERIA PRIMA</th>
+          {% if puede_gestionar %}
+          <th style="padding:14px 18px; font-size:0.85rem; font-weight:700; color:var(--texto-secundario); text-align:center;">ACCIONES</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in materias %}
+        <tr style="border-bottom:1px solid var(--borde);">
+          <td style="padding:14px 18px; font-weight:700; color:var(--texto);">{{ m.nombre }}</td>
+          {% if puede_gestionar %}
+          <td style="padding:14px 18px; text-align:center;">
+            <a href="{% url 'acopio:materia_editar' m.pk %}" class="btn btn-secundario btn-sm">Editar</a>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="padding:48px 24px; text-align:center; color:var(--texto-secundario);">
+    <p>No hay tipos de materia prima registrados.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

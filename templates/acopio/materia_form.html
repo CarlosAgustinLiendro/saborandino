@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }} · {{ organizacion_nombre }}{% endblock %}
+
+{% block content %}
+<div class="seccion-header">
+  <div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+      <a href="{% url 'acopio:materias_lista' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver a materias primas</a>
+      <span style="color:var(--borde);">&bull;</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Materias Primas</span>
+    </div>
+    <h1 class="seccion-titulo">{{ titulo }}</h1>
+  </div>
+</div>
+
+<div class="formulario-card" style="max-width:560px; margin:0 auto; background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); padding:32px; box-shadow:var(--sombra-sm);">
+  <form method="post" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="aviso-toast error" style="margin-bottom:20px;">
+      {{ form.non_field_errors }}
+    </div>
+    {% endif %}
+
+    <div class="form-grupo" style="margin-bottom:24px;">
+      <label class="form-label" for="{{ form.nombre.id_for_label }}">
+        Nombre de la Materia Prima <span style="color:var(--rojo);">*</span>
+      </label>
+      {{ form.nombre }}
+      {% if form.nombre.errors %}<div class="form-error">{{ form.nombre.errors }}</div>{% endif %}
+    </div>
+
+    <div class="form-botones-fila">
+      <a href="{% url 'acopio:materias_lista' %}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-principal">Guardar Materia Prima</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

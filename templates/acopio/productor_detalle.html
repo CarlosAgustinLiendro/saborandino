@@ -17,9 +17,11 @@
     </p>
   </div>
   <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    {% if user.puede_gestionar_anticipos %}
     <a href="{% url 'acopio:anticipo_crear' %}?productor={{ productor.pk }}" class="btn btn-secundario">
       + Registrar Anticipo
     </a>
+    {% endif %}
     <a href="{% url 'acopio:recepcion_crear' %}" class="btn btn-principal">
       + Nueva Recepción (Pesaje)
     </a>
@@ -116,15 +118,19 @@
           <td style="padding:12px 16px; font-weight:700; color:var(--verde-principal);">{{ r.kilos_netos }} kg</td>
           <td style="padding:12px 16px;">{{ r.porcentaje_humedad }}%</td>
           <td style="padding:12px 16px; text-align:center;">
-            {% if r.liquidacion %}
+            {% if r.anulado %}
+            <span class="pill-tag" style="background:#fee2e2; color:var(--rojo); font-weight:700;" title="{{ r.motivo_anulacion }}">Anulado</span>
+            {% elif r.liquidacion %}
             <span class="pill-tag" style="background:#e8f5e9; color:#2e7d32;">Liquidado</span>
+            {% elif r.pendiente_revision %}
+            <span class="pill-tag" style="background:var(--naranja-suave); color:var(--naranja);">Revisar</span>
             {% else %}
             <span class="pill-tag" style="background:#fff3e0; color:#e65100;">Pendiente</span>
             {% endif %}
           </td>
           <td style="padding:12px 16px; text-align:right; white-space:nowrap;">
             <a href="{% url 'acopio:recepcion_detalle' r.pk %}" class="btn btn-secundario btn-sm">Ver</a>
-            {% if not r.liquidacion %}
+            {% if not r.liquidacion and not r.anulado and not r.pendiente_revision and user.puede_emitir_liquidaciones %}
             <a href="{% url 'acopio:liquidacion_generar' r.pk %}" class="btn btn-principal btn-sm">Liquidar</a>
             {% endif %}
           </td>
@@ -171,7 +177,9 @@
           <td style="padding:12px 16px;">{{ a.autorizado_por }}</td>
           <td style="padding:12px 16px;"><small style="color:var(--texto-secundario);">{{ a.usuario_registro.get_full_name|default:a.usuario_registro.username }}</small></td>
           <td style="padding:12px 16px; text-align:center;">
-            {% if a.imputado %}
+            {% if a.anulado %}
+            <span class="pill-tag" style="background:#fee2e2; color:var(--rojo); font-weight:700;" title="{{ a.motivo_anulacion }}">Anulado</span>
+            {% elif a.imputado %}
             <span class="pill-tag" style="background:#e8f5e9; color:#2e7d32;">Imputado a Liquidación</span>
             {% else %}
             <span class="pill-tag" style="background:#fff3e0; color:#e65100;">Pendiente de Imputar</span>
@@ -193,7 +201,7 @@
 <div class="panel-contenedor" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); overflow:hidden; box-shadow:var(--sombra-sm);">
   <div style="padding:18px 22px; border-bottom:1px solid var(--borde); display:flex; justify-content:space-between; align-items:center;">
     <h3 style="font-size:1.1rem; font-weight:700; margin:0; color:var(--texto);">
-      3. Liquidaciones y Vencimientos a 30 Días Corridos (P04)
+      3. Liquidaciones y Vencimientos a 30 Días Corridos
     </h3>
     <span class="pill-tag">{{ liquidaciones.count }} emitidas</span>
   </div>

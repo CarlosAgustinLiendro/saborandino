@@ -39,6 +39,8 @@
         <option value="Anticipos" {% if modulo_actual == "Anticipos" %}selected{% endif %}>Anticipos</option>
         <option value="Liquidaciones" {% if modulo_actual == "Liquidaciones" %}selected{% endif %}>Liquidaciones</option>
         <option value="Padrón de Productores" {% if modulo_actual == "Padrón de Productores" %}selected{% endif %}>Padrón de Productores</option>
+        <option value="Campañas" {% if modulo_actual == "Campañas" %}selected{% endif %}>Campañas</option>
+        <option value="Materias Primas" {% if modulo_actual == "Materias Primas" %}selected{% endif %}>Materias Primas</option>
       </select>
     </div>
     <button type="submit" class="btn btn-principal" style="font-family: inherit;">Filtrar Historial</button>
@@ -85,8 +87,12 @@
           
           <!-- Le quitamos el nowrap para que si no entra, baje de línea. Y le damos un ancho mínimo -->
           <td style="padding:12px 18px; font-weight:700; font-size:0.85rem; min-width: 140px; line-height: 1.4;">
-            {% if "RECTIFICAR" in ev.accion %}
+            {% if "ANULAR" in ev.accion %}
+            <span style="color:var(--rojo);">Anulación</span>
+            {% elif "RECTIFICAR" in ev.accion %}
             <span style="color:var(--naranja);">Rectificación</span>
+            {% elif "EDITAR" in ev.accion %}
+            <span style="color:var(--naranja);">Edición</span>
             {% elif "PRECIO" in ev.accion %}
             <span style="color:#7c3aed;">Precio Ref.</span>
             {% elif "LIQUIDACION" in ev.accion %}

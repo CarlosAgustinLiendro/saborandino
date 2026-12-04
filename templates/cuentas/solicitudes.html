@@ -35,8 +35,15 @@
         </div>
       </div>
 
-      <form method="post" action="{% url 'cuentas:resolver' persona.pk %}" style="display:flex; gap:10px; margin:0;">
+      <form method="post" action="{% url 'cuentas:resolver' persona.pk %}" style="display:flex; gap:10px; margin:0; align-items:center; flex-wrap:wrap;">
         {% csrf_token %}
+        {% if user.es_socio_gerente %}
+        <select name="rol" class="input-redondeado" aria-label="Perfil asignado" style="width:auto; min-width:210px;">
+          {% for codigo, etiqueta in roles %}
+          <option value="{{ codigo }}" {% if codigo == persona.rol %}selected{% endif %}>{{ etiqueta }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
         <button type="submit" name="accion" value="aprobar" class="btn btn-principal">
           ✓ Aprobar acceso
         </button>

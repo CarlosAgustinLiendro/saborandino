@@ -16,16 +16,18 @@
       Valores por kilogramo utilizados para liquidar la materia prima acopiada. Fijación exclusiva por el Socio Gerente.
     </p>
   </div>
-  {% if es_gerente %}
-  <div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a href="{% url 'acopio:campanias_lista' %}" class="btn btn-secundario">Campañas</a>
+    <a href="{% url 'acopio:materias_lista' %}" class="btn btn-secundario">Materias Primas</a>
+    {% if es_gerente %}
     <a href="{% url 'acopio:precio_crear' %}" class="btn btn-principal">
       <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
       </svg>
       Fijar Nuevo Precio
     </a>
+    {% endif %}
   </div>
-  {% endif %}
 </div>
 
 {% if not es_gerente %}

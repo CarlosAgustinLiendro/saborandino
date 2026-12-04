@@ -9,13 +9,14 @@
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
       <a href="{% url 'inicio:home' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al inicio</a>
       <span style="color:var(--borde);">&bull;</span>
-      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Proceso P4 · Liquidación y saldo a pagar</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Liquidaciones y saldo a pagar</span>
     </div>
     <h1 class="seccion-titulo">Liquidaciones a Productores</h1>
     <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
       Cálculo de importes brutos (kilos netos &times; precio fijado), deducción de anticipos en efectivo y control de vencimiento a 30 días corridos.
     </p>
   </div>
+  {% if puede_emitir_liquidaciones %}
   <div>
     <a href="{% url 'acopio:recepciones_lista' %}" class="btn btn-principal">
       <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -24,7 +25,15 @@
       Ir a Recepciones para Liquidar
     </a>
   </div>
+  {% endif %}
 </div>
+
+{% if not puede_emitir_liquidaciones %}
+<div class="aviso-toast" style="background:var(--fondo-superficie); border-left:4px solid var(--naranja); margin-bottom:24px; padding:14px 18px;">
+  <strong style="color:var(--texto);">Permisos por perfil:</strong>
+  Estás consultando las liquidaciones en modo lectura. Únicamente el personal de Administración y el Socio Gerente pueden emitir liquidaciones.
+</div>
+{% endif %}
 
 <!-- Tabla de Liquidaciones -->
 <div class="panel-contenedor" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); overflow:hidden; box-shadow:var(--sombra-sm);">

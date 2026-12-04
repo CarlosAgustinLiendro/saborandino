@@ -17,6 +17,24 @@ class Productor(models.Model):
         ordering = ["nombre_completo"]
         verbose_name = "productor"
         verbose_name_plural = "productores"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cuit"],
+                condition=~models.Q(cuit=""),
+                name="productor_cuit_unico_no_vacio",
+            )
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.cuit:
+            self.cuit = self.cuit.strip()
+            digitos = "".join(ch for ch in self.cuit if ch.isdigit())
+            qs = Productor.objects.exclude(pk=self.pk).exclude(cuit="")
+            for otro in qs:
+                otro_digitos = "".join(ch for ch in otro.cuit if ch.isdigit())
+                if otro.cuit.strip().lower() == self.cuit.lower() or (digitos and otro_digitos == digitos):
+                    raise ValidationError({"cuit": "Ya existe un productor registrado con ese CUIT."})
 
     def __str__(self):
         return f"{self.nombre_completo} ({self.localidad})"
@@ -32,6 +50,11 @@ class Campania(models.Model):
         ordering = ["-fecha_inicio"]
         verbose_name = "campaña"
         verbose_name_plural = "campañas"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.fecha_inicio and self.fecha_fin and self.fecha_fin < self.fecha_inicio:
+            raise ValidationError({"fecha_fin": "La fecha de fin no puede ser anterior a la fecha de inicio."})
 
     def __str__(self):
         return self.nombre
@@ -148,6 +171,8 @@ class ComprobanteAcopio(models.Model):
     observaciones = models.TextField("observaciones", blank=True)
     rectificado = models.BooleanField("rectificado", default=False)
     motivo_rectificacion = models.TextField("motivo de rectificación", blank=True)
+    anulado = models.BooleanField("anulado", default=False)
+    motivo_anulacion = models.TextField("motivo de anulación", blank=True)
     origen_offline = models.BooleanField("registrado en contingencia offline", default=False)
     uuid_local = models.UUIDField(
         "identificador local (UUID)", null=True, blank=True, unique=True, editable=False
@@ -167,7 +192,12 @@ class ComprobanteAcopio(models.Model):
         return f"{self.numero} - {self.productor.nombre_completo} ({self.kilos_netos} kg)"
 
     def clean(self):
+        from datetime import datetime
         from django.core.exceptions import ValidationError
+        if self.fecha:
+            fecha_val = self.fecha.date() if isinstance(self.fecha, datetime) else self.fecha
+            if fecha_val > timezone.localdate():
+                raise ValidationError({"fecha": "La fecha de recepción no puede ser futura."})
         if self.kilos_brutos is not None and self.tara is not None:
             if self.kilos_brutos <= self.tara:
                 raise ValidationError("Los kilos brutos deben ser mayores que la tara.")
@@ -206,6 +236,8 @@ class Anticipo(models.Model):
         "autorizado por", max_length=100, default="Roberto Zerpa (Socio Gerente)"
     )
     imputado = models.BooleanField("imputado en liquidación", default=False)
+    anulado = models.BooleanField("anulado", default=False)
+    motivo_anulacion = models.TextField("motivo de anulación", blank=True)
     observaciones = models.TextField("observaciones", blank=True)
 
     class Meta:
@@ -213,14 +245,32 @@ class Anticipo(models.Model):
         verbose_name = "anticipo"
         verbose_name_plural = "anticipos"
 
+    def clean(self):
+        from datetime import datetime
+        from django.core.exceptions import ValidationError
+        if self.fecha:
+            fecha_val = self.fecha.date() if isinstance(self.fecha, datetime) else self.fecha
+            if fecha_val > timezone.localdate():
+                raise ValidationError({"fecha": "La fecha del anticipo no puede ser futura."})
+
     def __str__(self):
         return f"{self.numero} - {self.productor.nombre_completo} (${self.importe})"
 
     @property
     def saldo_pendiente(self):
         """Parte del anticipo que todavía no se imputó a ninguna liquidación."""
+        if self.anulado:
+            return Decimal("0.00")
         imputado = self.imputaciones.aggregate(total=models.Sum("importe"))["total"] or 0
         return self.importe - imputado
+
+    @property
+    def fue_descontado(self):
+        return self.imputado or self.imputaciones.exists()
+
+    @property
+    def puede_editar_o_anular(self):
+        return not self.anulado and not self.fue_descontado
 
 
 class Liquidacion(models.Model):
@@ -281,11 +331,16 @@ class HistorialActividad(models.Model):
     ACCIONES = [
         ("RECEPCION_CREAR", "Creación de recepción de acopio"),
         ("RECEPCION_RECTIFICAR", "Rectificación de comprobante de acopio"),
+        ("RECEPCION_ANULAR", "Anulación de comprobante de acopio"),
         ("RECEPCION_REVISAR", "Revisión de posible carga doble"),
         ("PRECIO_MODIFICAR", "Modificación de precio de referencia"),
         ("ANTICIPO_REGISTRAR", "Registro de anticipo en efectivo"),
+        ("ANTICIPO_EDITAR", "Edición de anticipo en efectivo"),
+        ("ANTICIPO_ANULAR", "Anulación de anticipo en efectivo"),
         ("LIQUIDACION_EMITIR", "Emisión de liquidación"),
         ("PRODUCTOR_ACTUALIZAR", "Actualización de datos de productor"),
+        ("CAMPANIA_GUARDAR", "Gestión de campaña agrícola"),
+        ("MATERIA_GUARDAR", "Gestión de tipo de materia prima"),
     ]
     fecha_hora = models.DateTimeField("fecha y hora", auto_now_add=True)
     usuario = models.ForeignKey(

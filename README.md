@@ -35,15 +35,14 @@ entregas, facturación y logística. El sistema no hace pagos ni reemplaza el so
 
 ## Perfiles
 
-| Perfil | Acciones reservadas al perfil |
+| Perfil | Acciones habilitadas según el perfil |
 | :--- | :--- |
-| Socio Gerente | Fija los precios de referencia, rectifica comprobantes (también los ya liquidados), revisa posibles cargas dobles y consulta el historial. |
-| Responsable de Compras y Acopio | Rectifica comprobantes todavía no liquidados, revisa posibles cargas dobles y aprueba las cuentas de acopiador. |
-| Acopiador | Revisa las posibles cargas dobles de las recepciones. |
-| Administración | Consulta el historial de actividades. |
+| Socio Gerente | Fija los precios de referencia, rectifica comprobantes (también los ya liquidados), anula recepciones no liquidadas, registra/edita/anula anticipos, emite liquidaciones, gestiona campañas y materias primas, revisa cargas dobles, aprueba cuentas asignando perfiles y consulta el historial. |
+| Responsable de Compras y Acopio | Registra, edita y anula anticipos, rectifica comprobantes no liquidados, anula recepciones no liquidadas, gestiona campañas y materias primas, revisa posibles cargas dobles y aprueba las cuentas de acopiador. |
+| Acopiador | Registra recepciones de acopio (en línea y sin conexión), revisa posibles cargas dobles y anula recepciones repetidas no liquidadas. |
+| Administración | Emite liquidaciones a productores y consulta el historial de actividades. |
 
-El resto de las funciones (recepciones, anticipos, liquidaciones, padrón de productores y reportes) está disponible para
-todo usuario habilitado; su uso por puesto sigue la organización descripta en el informe.
+Las consultas de recepciones, padrón de productores, precios de referencia, reportes y exportación CSV están disponibles para todo usuario habilitado; las pantallas operativas restringen las acciones según el perfil indicado.
 
 ---
 
@@ -62,12 +61,12 @@ saborandino/
 ├── acopio/        Recepción y pesaje, precios, anticipos, liquidaciones, reportes e historial (P02 y P04)
 ├── cuentas/       Usuarios, perfiles, ingreso, aprobación de cuentas y recuperación de contraseña
 ├── inicio/        Panel principal y comando crear_datos_iniciales con los datos de demostración
-├── catalogo/      Catálogo de productos heredado de la plantilla base de la cátedra (fuera del alcance)
+├── catalogo/      Módulo de catálogo de productos (fuera del alcance de P02 y P04)
 ├── config/        Configuración de Django (settings, urls, wsgi)
 ├── templates/     Plantillas HTML de cada módulo
 ├── static/        Estilos, imágenes y JavaScript
 ├── scripts/       configurar.py genera el archivo .env con claves propias
-├── docs/          Guías de instalación y despliegue de la plantilla base
+├── docs/          Guías de instalación y despliegue del sistema
 ├── infra/         Configuración del servidor web (Caddy)
 ├── compose.yaml   Sistema completo con PostgreSQL en contenedores
 └── manage.py
@@ -92,8 +91,7 @@ saborandino/
    ```bash
    python scripts/configurar.py
    ```
-   Para trabajar sin Docker, agregar en `.env` la línea `USE_SQLITE=True`. Opcionalmente, cambiar
-   `SITE_NAME=Sabor Andino S.R.L.` para mostrar el nombre de la organización.
+   Para trabajar sin Docker, agregar en `.env` la línea `USE_SQLITE=True` (la variable `SITE_NAME=Sabor Andino S.R.L.` ya viene configurada por defecto).
 4. Crear la base de datos y cargar los datos de demostración:
    ```bash
    python manage.py migrate
@@ -132,7 +130,10 @@ sin duplicar datos.
 
 ## Pruebas automatizadas
 
+Antes de ejecutar la suite de pruebas, compilar los archivos estáticos:
+
 ```bash
+python manage.py collectstatic --noinput
 python manage.py test
 ```
 

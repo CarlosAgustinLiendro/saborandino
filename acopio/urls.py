@@ -10,15 +10,26 @@ urlpatterns = [
     path("recepciones/<int:pk>/", views.recepcion_detalle, name="recepcion_detalle"),
     path("recepciones/<int:pk>/rectificar/", views.recepcion_rectificar, name="recepcion_rectificar"),
     path("recepciones/<int:pk>/revisar/", views.recepcion_revisar, name="recepcion_revisar"),
+    path("recepciones/<int:pk>/anular/", views.recepcion_anular, name="recepcion_anular"),
 
     # Proceso 4: Anticipos
     path("anticipos/", views.anticipos_lista, name="anticipos_lista"),
     path("anticipos/nuevo/", views.anticipo_crear, name="anticipo_crear"),
+    path("anticipos/<int:pk>/editar/", views.anticipo_editar, name="anticipo_editar"),
+    path("anticipos/<int:pk>/anular/", views.anticipo_anular, name="anticipo_anular"),
 
     # Proceso 4: Liquidaciones
     path("liquidaciones/", views.liquidaciones_lista, name="liquidaciones_lista"),
     path("liquidaciones/generar/<int:comprobante_id>/", views.liquidacion_generar, name="liquidacion_generar"),
     path("liquidaciones/<int:pk>/", views.liquidacion_detalle, name="liquidacion_detalle"),
+
+    # Campañas y Materias Primas
+    path("campanias/", views.campanias_lista, name="campanias_lista"),
+    path("campanias/nueva/", views.campania_crear, name="campania_crear"),
+    path("campanias/<int:pk>/editar/", views.campania_editar, name="campania_editar"),
+    path("materias-primas/", views.materias_lista, name="materias_lista"),
+    path("materias-primas/nueva/", views.materia_crear, name="materia_crear"),
+    path("materias-primas/<int:pk>/editar/", views.materia_editar, name="materia_editar"),
 
     # Precios de Referencia (Socio Gerente)
     path("precios/", views.precios_lista, name="precios_lista"),

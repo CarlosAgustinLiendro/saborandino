@@ -30,7 +30,7 @@ CSRF_TRUSTED_ORIGINS = [
     for x in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
     if x.strip()
 ]
-SITE_NAME = os.environ.get("SITE_NAME", "Mi organización")
+SITE_NAME = os.environ.get("SITE_NAME", "Sabor Andino S.R.L.")
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",

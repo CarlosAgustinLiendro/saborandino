@@ -10,7 +10,7 @@
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
       <a href="{% url 'inicio:home' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al inicio</a>
       <span style="color:var(--borde);">&bull;</span>
-      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase; letter-spacing:0.5px;">Proceso P2 · Acopio Cachi</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase; letter-spacing:0.5px;">Centro de Acopio · Cachi</span>
     </div>
     <h1 class="seccion-titulo">Recepción y Pesaje de Materia Prima</h1>
     <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
@@ -45,7 +45,7 @@
     </div>
     <div class="kpi-datos">
       <span class="kpi-etiqueta">Comprobantes Emitidos</span>
-      <span class="kpi-valor">{{ comprobantes.count }}</span>
+      <span class="kpi-valor">{{ total_activos }}</span>
     </div>
   </div>
 
@@ -184,7 +184,11 @@
             </span>
           </td>
           <td class="col-liquidacion" style="padding:14px 18px; text-align:center;">
-            {% if c.liquidacion %}
+            {% if c.anulado %}
+            <span class="pill-tag" style="background:#FEE2E2; color:var(--rojo); font-weight:700;" title="{{ c.motivo_anulacion }}">
+              Anulado
+            </span>
+            {% elif c.liquidacion %}
             <a href="{% url 'acopio:liquidacion_detalle' c.liquidacion.id %}" class="pill-tag" style="background:#EBF5E9; color:var(--verde-principal); text-decoration:none; font-weight:700;" title="Ver liquidación {{ c.liquidacion.numero }}">
               &check; {{ c.liquidacion.numero }}
             </a>
@@ -192,10 +196,12 @@
             <a href="{% url 'acopio:recepcion_detalle' c.id %}" class="pill-tag" style="background:var(--naranja-suave); color:var(--naranja); text-decoration:none; font-weight:700;" title="Posible carga doble: revisar antes de liquidar">
               Revisar
             </a>
-            {% else %}
+            {% elif user.puede_emitir_liquidaciones %}
             <a href="{% url 'acopio:liquidacion_generar' c.id %}" class="btn btn-secundario" style="padding:4px 10px; font-size:0.8rem;" title="Generar liquidación oficial a 30 días">
               + Liquidar
             </a>
+            {% else %}
+            <span class="pill-tag" style="background:#fff3e0; color:#e65100;">Pendiente</span>
             {% endif %}
           </td>
           <td class="col-acciones" style="padding:14px 18px; text-align:center; white-space:nowrap;">

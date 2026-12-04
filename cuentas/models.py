@@ -66,6 +66,22 @@ class Usuario(AbstractUser):
         return self.rol == "administracion"
 
     @property
+    def puede_gestionar_anticipos(self):
+        return self.es_socio_gerente or self.es_responsable_compras
+
+    @property
+    def puede_emitir_liquidaciones(self):
+        return self.es_socio_gerente or self.es_administracion
+
+    @property
+    def puede_gestionar_maestros(self):
+        return self.es_socio_gerente or self.es_responsable_compras
+
+    @property
+    def puede_anular_recepcion(self):
+        return self.es_socio_gerente or self.rol in ("acopiador", "responsable_compras")
+
+    @property
     def rol_display(self):
         if self.is_superuser:
             return "Socio Gerente"

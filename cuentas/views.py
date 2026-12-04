@@ -176,7 +176,8 @@ def solicitudes(request):
         {
             "solicitudes": Usuario.objects.filter(estado="pendiente").order_by(
                 "date_joined"
-            )
+            ),
+            "roles": Usuario.ROL_CHOICES,
         },
     )
 
@@ -190,8 +191,9 @@ def resolver(request, pk):
     accion = request.POST.get("accion")
     if accion not in ("aprobar", "rechazar"):
         raise PermissionDenied
+    rol = request.POST.get("rol")
     changed = resolver_solicitud(
-        usuario_id=pk, aprobar=accion == "aprobar", administrador=request.user
+        usuario_id=pk, aprobar=accion == "aprobar", administrador=request.user, rol=rol
     )
     messages.success(
         request,

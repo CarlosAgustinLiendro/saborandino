@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Registrar Anticipo · {{ organizacion_nombre }}{% endblock %}
+{% block title %}{% if anticipo %}Editar Anticipo {{ anticipo.numero }}{% else %}Registrar Anticipo{% endif %} · {{ organizacion_nombre }}{% endblock %}
 
 {% block content %}
 <div class="seccion-header">
@@ -9,9 +9,9 @@
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
       <a href="{% url 'acopio:anticipos_lista' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al listado de anticipos</a>
       <span style="color:var(--borde);">&bull;</span>
-      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Registro de Anticipos</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">{% if anticipo %}Edición de Anticipo{% else %}Registro de Anticipos{% endif %}</span>
     </div>
-    <h1 class="seccion-titulo">Registrar Anticipo en Efectivo a Productor</h1>
+    <h1 class="seccion-titulo">{% if anticipo %}Editar Anticipo {{ anticipo.numero }}{% else %}Registrar Anticipo en Efectivo a Productor{% endif %}</h1>
     <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
       Emisión de adelanto financiero con autorización de gerencia para labores de cosecha y acarreo.
     </p>
@@ -94,7 +94,7 @@
         Cancelar
       </a>
       <button type="submit" class="btn btn-principal" style="padding:12px 28px; font-size:1rem;">
-        Registrar Anticipo
+        {% if anticipo %}Guardar Cambios{% else %}Registrar Anticipo{% endif %}
       </button>
     </div>
   </form>

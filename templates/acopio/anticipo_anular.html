@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Anular Anticipo {{ anticipo.numero }} · {{ organizacion_nombre }}{% endblock %}
+
+{% block content %}
+<div class="seccion-header">
+  <div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+      <a href="{% url 'acopio:anticipos_lista' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al listado de anticipos</a>
+      <span style="color:var(--borde);">&bull;</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--rojo); text-transform:uppercase;">Anulación de Anticipo</span>
+    </div>
+    <h1 class="seccion-titulo">Anular Anticipo · {{ anticipo.numero }}</h1>
+    <p style="color:var(--texto-secundario); margin:4px 0 0 0; font-size:0.95rem;">
+      Productor: <strong>{{ anticipo.productor.nombre_completo }}</strong> &nbsp;|&nbsp;
+      Importe: <strong>${{ anticipo.importe|floatformat:2 }}</strong> &nbsp;|&nbsp;
+      Fecha: <strong>{{ anticipo.fecha|date:"d/m/Y" }}</strong>
+    </p>
+  </div>
+</div>
+
+<div class="formulario-card" style="max-width:660px; margin:0 auto; background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); padding:32px; box-shadow:var(--sombra-sm);">
+  <div style="background:var(--rojo-suave); border-left:4px solid var(--rojo); padding:14px 18px; border-radius:4px; margin-bottom:24px;">
+    <p style="color:var(--texto); margin:0; font-size:0.9rem; line-height:1.45;">
+      <strong>Anulación con trazabilidad:</strong> El anticipo quedará registrado como <strong>Anulado</strong> en el historial, dejará de sumarse en los totales y no será descontado en futuras liquidaciones.
+    </p>
+  </div>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="aviso-toast error" style="margin-bottom:20px;">
+      {{ form.non_field_errors }}
+    </div>
+    {% endif %}
+
+    <div class="form-grupo" style="margin-bottom:24px;">
+      <label class="form-label" for="{{ form.motivo_anulacion.id_for_label }}" style="color:var(--rojo);">
+        Motivo Obligatorio de Anulación <span style="color:var(--rojo);">*</span>
+      </label>
+      {{ form.motivo_anulacion }}
+      {% if form.motivo_anulacion.errors %}
+      <div class="form-error">{{ form.motivo_anulacion.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div style="display:flex; gap:12px; justify-content:flex-end;">
+      <a href="{% url 'acopio:anticipos_lista' %}" class="btn btn-secundario">
+        Cancelar
+      </a>
+      <button type="submit" class="btn btn-peligro">
+        Confirmar Anulación
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

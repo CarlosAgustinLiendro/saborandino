@@ -15,9 +15,11 @@
       <a href="{% url 'acopio:recepcion_crear' %}" class="btn btn-principal" style="box-shadow:0 4px 12px rgba(62,101,49,0.3);">
         Nueva Recepción (Pesaje)
       </a>
+      {% if user.puede_gestionar_anticipos %}
       <a href="{% url 'acopio:anticipo_crear' %}" class="btn btn-secundario" style="background:var(--fondo-superficie);">
         Registrar Anticipo
       </a>
+      {% endif %}
       <a href="{% url 'acopio:reportes' %}" class="btn btn-secundario" style="background:var(--fondo-superficie);">
         Consultar Reportes
       </a>
@@ -238,7 +240,7 @@
         </td>
         <td class="col-acciones">
           <a href="{% url 'acopio:recepcion_detalle' r.pk %}" class="btn btn-secundario btn-sm">Ver</a>
-          {% if not r.liquidacion %}
+          {% if not r.liquidacion and not r.anulado and not r.pendiente_revision and user.puede_emitir_liquidaciones %}
           <a href="{% url 'acopio:liquidacion_generar' r.pk %}" class="btn btn-principal btn-sm">Liquidar</a>
           {% endif %}
         </td>

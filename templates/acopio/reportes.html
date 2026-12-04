@@ -10,7 +10,7 @@
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
       <a href="{% url 'inicio:home' %}" style="color:var(--texto-secundario); font-size:0.88rem; text-decoration:none;">&larr; Volver al inicio</a>
       <span style="color:var(--borde);">&bull;</span>
-      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Módulo 6 · Gestión Administrativa</span>
+      <span style="font-size:0.85rem; font-weight:700; color:var(--verde-principal); text-transform:uppercase;">Gestión Administrativa · Reportes</span>
     </div>
     <h1 class="seccion-titulo">Consultas y Reportes Consolidados</h1>
   </div>
@@ -200,7 +200,7 @@
 <div class="panel-contenedor" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); overflow:hidden; box-shadow:var(--sombra-sm);">
   <div style="padding:16px 20px; border-bottom:1px solid var(--borde); display:flex; justify-content:space-between; align-items:center;">
     <h3 style="font-size:1.05rem; font-weight:700; margin:0; color:var(--texto);">
-      Liquidaciones de Productores y Vencimientos a 30 Días Corridos (P04)
+      Liquidaciones de Productores y Vencimientos a 30 Días Corridos
     </h3>
     <a href="{% url 'acopio:reportes_exportar_csv' %}?tipo=liquidaciones&productor={{ filtro_productor }}&campania={{ filtro_campania }}&materia={{ filtro_materia }}&fecha_desde={{ filtro_fecha_desde }}&fecha_hasta={{ filtro_fecha_hasta }}" class="btn btn-principal btn-sm">
       Exportar liquidaciones a CSV

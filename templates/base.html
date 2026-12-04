@@ -115,7 +115,7 @@
 
           <!-- Desplegable Único de Módulos -->
           <li class="nav-item-dropdown">
-            <button type="button" class="btn-nav-dropdown {% if 'recepcion' in request.resolver_match.url_name or 'anticipo' in request.resolver_match.url_name or 'liquidacion' in request.resolver_match.url_name or 'precio' in request.resolver_match.url_name or 'productor' in request.resolver_match.url_name or request.resolver_match.url_name == 'reportes' or request.resolver_match.url_name == 'historial' %}activo{% endif %}" id="btn-modulos-dropdown" onclick="toggleMenuModulos(event)" aria-haspopup="true" aria-expanded="false">
+            <button type="button" class="btn-nav-dropdown {% if 'recepcion' in request.resolver_match.url_name or 'anticipo' in request.resolver_match.url_name or 'liquidacion' in request.resolver_match.url_name or 'precio' in request.resolver_match.url_name or 'campania' in request.resolver_match.url_name or 'materia' in request.resolver_match.url_name or 'productor' in request.resolver_match.url_name or request.resolver_match.url_name == 'reportes' or request.resolver_match.url_name == 'historial' %}activo{% endif %}" id="btn-modulos-dropdown" onclick="toggleMenuModulos(event)" aria-haspopup="true" aria-expanded="false">
               <span>Módulos</span>
               <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
@@ -134,6 +134,12 @@
               <a href="{% url 'acopio:precios_lista' %}" class="{% if 'precio' in request.resolver_match.url_name %}activo-item{% endif %}">
                 Precios de Referencia
               </a>
+              <a href="{% url 'acopio:campanias_lista' %}" class="{% if 'campania' in request.resolver_match.url_name %}activo-item{% endif %}">
+                Campañas Agrícolas
+              </a>
+              <a href="{% url 'acopio:materias_lista' %}" class="{% if 'materia' in request.resolver_match.url_name %}activo-item{% endif %}">
+                Materias Primas
+              </a>
               <a href="{% url 'acopio:productores_lista' %}" class="{% if 'productor' in request.resolver_match.url_name %}activo-item{% endif %}">
                 Padrón de Productores
               </a>
@@ -150,7 +156,7 @@
             </div>
           </li>
 
-          {% if user.is_superuser or user.es_responsable_compras %}
+          {% if user.es_socio_gerente or user.es_responsable_compras %}
           <li>
             <a class="nav-link {% if request.resolver_match.url_name == 'solicitudes' %}activo{% endif %}" href="{% url 'cuentas:solicitudes' %}">
               Solicitudes
