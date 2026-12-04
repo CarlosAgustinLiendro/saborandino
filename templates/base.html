@@ -221,7 +221,7 @@
         </div>
       </div>
       {% else %}
-      {% if request.resolver_match.url_name != 'login' %}
+      {% if request.resolver_match.app_name != 'cuentas' %}
       <div class="nav-herramientas">
         <a href="{% url 'cuentas:login' %}" class="btn btn-principal btn-sm">Iniciar sesión</a>
       </div>
