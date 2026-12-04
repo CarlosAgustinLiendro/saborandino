@@ -182,6 +182,27 @@
   </div>
 </div>
 
+<!-- Modal de Aviso del Sistema (Contingencia Cachi) -->
+<div class="modal-overlay" id="modal-contingencia" role="dialog" aria-modal="true" aria-labelledby="contingencia-modal-titulo">
+  <div class="modal-caja" style="max-width:460px;">
+    <div class="modal-top-barra" id="contingencia-modal-barra"></div>
+    <div class="modal-cabecera">
+      <h3 id="contingencia-modal-titulo">Contingencia Cachi</h3>
+      <button type="button" class="btn-cerrar-modal" onclick="cerrarModal('modal-contingencia')" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="modal-cuerpo" style="text-align:center; padding: 24px;">
+      <div id="contingencia-modal-icono" style="width:56px; height:56px; border-radius:50%; background:var(--verde-suave); color:var(--verde-principal); display:flex; align-items:center; justify-content:center; margin:0 auto 14px auto; font-size:1.5rem; font-weight:800;">
+        ✓
+      </div>
+      <p id="contingencia-modal-mensaje" style="font-size:0.98rem; color:var(--texto); margin:0 0 12px 0; line-height:1.5;"></p>
+      <div id="contingencia-modal-detalle" style="display:none; background:var(--fondo-hover); border:1px solid var(--borde); border-radius:var(--radio-sm); padding:10px 12px; font-family:monospace; font-size:0.82rem; color:var(--texto-secundario); word-break:break-all;"></div>
+    </div>
+    <div class="modal-footer" style="justify-content:center;">
+      <button type="button" class="btn btn-principal" onclick="cerrarModal('modal-contingencia')" style="min-width:140px;">Entendido</button>
+    </div>
+  </div>
+</div>
+
 <script>
   // Cálculo de Kilos Netos en Tiempo Real
   function recalcularKilosNetos() {
@@ -266,12 +287,54 @@
     else mostrarEstadoConexion('OFFLINE', '#FEF3C7', '#92400E');
   }
 
+  function mostrarAvisoContingencia({ titulo, mensaje, tipo = 'exito', detalle = '' }) {
+    const elTitulo = document.getElementById('contingencia-modal-titulo');
+    const elMensaje = document.getElementById('contingencia-modal-mensaje');
+    const elIcono = document.getElementById('contingencia-modal-icono');
+    const elBarra = document.getElementById('contingencia-modal-barra');
+    const elDetalle = document.getElementById('contingencia-modal-detalle');
+
+    elTitulo.textContent = titulo;
+    elMensaje.textContent = mensaje;
+
+    if (tipo === 'error') {
+      elIcono.textContent = '!';
+      elIcono.style.background = '#FDE8E8';
+      elIcono.style.color = 'var(--rojo)';
+      elBarra.style.background = 'var(--rojo)';
+    } else if (tipo === 'aviso') {
+      elIcono.textContent = '!';
+      elIcono.style.background = '#FEF3C7';
+      elIcono.style.color = '#92400E';
+      elBarra.style.background = 'var(--naranja)';
+    } else {
+      elIcono.textContent = '✓';
+      elIcono.style.background = 'var(--verde-suave)';
+      elIcono.style.color = 'var(--verde-principal)';
+      elBarra.style.background = 'var(--verde-principal)';
+    }
+
+    if (detalle) {
+      elDetalle.textContent = detalle;
+      elDetalle.style.display = 'block';
+    } else {
+      elDetalle.textContent = '';
+      elDetalle.style.display = 'none';
+    }
+
+    abrirModal('modal-contingencia');
+  }
+
   function guardarSinConexion() {
     const form = document.getElementById('form-recepcion');
     const datos = Object.fromEntries(new FormData(form));
     delete datos.csrfmiddlewaretoken;
     if (!datos.productor || !datos.tipo_producto || !datos.campania || !datos.kilos_brutos || !datos.tara) {
-      alert('Completá productor, materia prima, campaña, kilos brutos y tara antes de guardar.');
+      mostrarAvisoContingencia({
+        titulo: 'Faltan datos obligatorios',
+        mensaje: 'Completá productor, materia prima, campaña, kilos brutos y tara antes de guardar.',
+        tipo: 'aviso',
+      });
       return false;
     }
     datos.uuid_local = nuevoUUID();
@@ -280,7 +343,12 @@
     form.reset();
     recalcularKilosNetos();
     actualizarPendientes();
-    alert('Recepción guardada en este dispositivo con UUID ' + datos.uuid_local + '. Se sincroniza al volver la conexión.');
+    mostrarAvisoContingencia({
+      titulo: 'Recepción guardada sin conexión',
+      mensaje: 'La entrega quedó resguardada en este dispositivo y se sincronizará automáticamente al volver la conexión.',
+      tipo: 'exito',
+      detalle: 'UUID local: ' + datos.uuid_local,
+    });
     return true;
   }
 
@@ -325,7 +393,12 @@
       if (resultado && resultado.ok) {
         localStorage.removeItem(clave);
       } else if (resultado && respuesta.status === 400) {
-        alert('Una recepción guardada sin conexión tiene datos inválidos y no se sincronizó: ' + JSON.stringify(resultado.errores));
+        mostrarAvisoContingencia({
+          titulo: 'Error al sincronizar recepción',
+          mensaje: 'Una recepción guardada sin conexión tiene datos inválidos y no se pudo sincronizar.',
+          tipo: 'error',
+          detalle: JSON.stringify(resultado.errores),
+        });
       } else {
         break; // sesión vencida u otro error del servidor: se conserva para reintentar
       }
