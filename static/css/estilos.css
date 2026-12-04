@@ -1327,103 +1327,82 @@ p {
 }
 
 .tabla-liquidaciones {
+  width: 100%;
   min-width: 0;
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 .tabla-liquidaciones th,
 .tabla-liquidaciones td {
-  padding: 8px 6px;
+  padding: 12px 10px;
+  text-align: center;
 }
 
 .tabla-liquidaciones th {
-  font-size: 0.68rem;
-  letter-spacing: 0.2px;
+  font-size: 0.78rem;
+  letter-spacing: 0.25px;
   line-height: 1.25;
   white-space: normal;
 }
 
 .tabla-liquidaciones td {
-  font-size: 0.78rem;
-}
-
-.tabla-liquidaciones th:nth-child(1),
-.tabla-liquidaciones td:nth-child(1),
-.tabla-liquidaciones th:nth-child(2),
-.tabla-liquidaciones td:nth-child(2) {
-  width: 10%;
-}
-
-.tabla-liquidaciones th:nth-child(3),
-.tabla-liquidaciones td:nth-child(3) {
-  width: 13%;
-}
-
-.tabla-liquidaciones th:nth-child(4),
-.tabla-liquidaciones td:nth-child(4) {
-  width: 11%;
+  font-size: 0.9rem;
 }
 
 .tabla-liquidaciones th:nth-child(5),
-.tabla-liquidaciones td:nth-child(5) {
-  width: 10%;
-  text-align: center;
-}
-
-.tabla-liquidaciones th:nth-child(6),
-.tabla-liquidaciones td:nth-child(6),
+.tabla-liquidaciones td:nth-child(5),
 .tabla-liquidaciones th:nth-child(7),
-.tabla-liquidaciones td:nth-child(7) {
-  width: 10%;
-}
-
-.tabla-liquidaciones th:nth-child(8),
-.tabla-liquidaciones td:nth-child(8) {
-  width: 12%;
-}
-
+.tabla-liquidaciones td:nth-child(7),
 .tabla-liquidaciones th:nth-child(9),
 .tabla-liquidaciones td:nth-child(9) {
-  width: 14%;
   text-align: center;
 }
 
 .tabla-liquidaciones .liq-numero,
 .tabla-liquidaciones .liq-comprobante {
-  font-family: monospace;
-  font-size: 0.72rem;
+  font-weight: 700;
   white-space: nowrap;
+}
+
+.tabla-liquidaciones .liq-numero a {
+  color: var(--verde-principal);
+  font-weight: 700;
+}
+
+.tabla-liquidaciones .liq-productor {
+  font-weight: 600;
+  color: var(--texto);
 }
 
 .tabla-liquidaciones .liq-monto,
 .tabla-liquidaciones .liq-anticipos,
 .tabla-liquidaciones .liq-saldo {
-  font-family: monospace;
-  font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: center;
   white-space: nowrap;
 }
 
 .tabla-liquidaciones .liq-anticipos {
   color: var(--rojo);
+  font-weight: 600;
+  text-align: center;
 }
 
 .tabla-liquidaciones .liq-saldo {
   color: var(--verde-principal);
-  font-size: 0.76rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .tabla-liquidaciones .liq-productor,
 .tabla-liquidaciones .liq-materia {
-  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .tabla-liquidaciones .liq-accion-btn {
-  gap: 4px;
-  padding: 5px 7px;
-  font-size: 0.72rem;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 0.84rem;
+  white-space: nowrap;
 }
 
 .badge-estado {

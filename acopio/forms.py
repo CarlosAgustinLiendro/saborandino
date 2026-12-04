@@ -58,6 +58,13 @@ class ComprobanteAcopioForm(forms.ModelForm):
         return cleaned_data
 
 
+AUTORIZANTES_ANTICIPO = [
+    ("", "-- Seleccionar autorizante --"),
+    ("Roberto Zerpa (Socio Gerente)", "Roberto Zerpa (Socio Gerente)"),
+    ("Responsable de Compras y Acopio", "Responsable de Compras y Acopio"),
+]
+
+
 class AnticipoForm(forms.ModelForm):
     class Meta:
         model = Anticipo
@@ -66,7 +73,7 @@ class AnticipoForm(forms.ModelForm):
             "productor": forms.Select(attrs={"class": "input-redondeado"}),
             "fecha": forms.DateInput(attrs={"type": "date", "class": "input-redondeado"}),
             "importe": forms.NumberInput(attrs={"placeholder": "Importe en pesos ($)", "step": "0.01", "min": "0.01", "class": "input-redondeado"}),
-            "autorizado_por": forms.TextInput(attrs={"placeholder": "Ej. Roberto Zerpa (Socio Gerente)", "class": "input-redondeado"}),
+            "autorizado_por": forms.Select(choices=AUTORIZANTES_ANTICIPO, attrs={"class": "input-redondeado"}),
             "observaciones": forms.Textarea(attrs={"rows": 2, "placeholder": "Motivo del anticipo en efectivo...", "class": "input-redondeado"}),
         }
 
