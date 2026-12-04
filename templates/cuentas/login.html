@@ -15,9 +15,6 @@
     <div class="auth-cuerpo">
       <div style="text-align:center; margin-bottom:24px;">
         <h2 style="font-size:1.35rem; font-weight:800; color:var(--texto); margin-bottom:4px;">Iniciar sesión</h2>
-        <p style="font-size:0.9rem; color:var(--texto-secundario); margin:0;">
-          Ingresá con tus credenciales de operador o administrador.
-        </p>
       </div>
 
       {% if form.non_field_errors %}
@@ -42,7 +39,7 @@
               name="username" 
               id="{{ form.username.id_for_label }}" 
               class="input-redondeado" 
-              placeholder="Ej. carlos.liendro"
+              placeholder="Ingrese su usuario o correo electrónico"
               value="{{ form.username.value|default:'' }}"
               required 
               autofocus
