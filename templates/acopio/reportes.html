@@ -25,9 +25,40 @@
 </div>
 
 <!-- Barra de Filtros Multi-Criterio (Pág. 11 y 14 del informe) -->
+<style>
+  .filtros-reportes-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+  }
+  .filtros-reportes-form .filtro-campo {
+    min-width: 0;
+  }
+  .filtros-reportes-form .filtro-productor { flex: 1.5 1 230px; }
+  .filtros-reportes-form .filtro-campania { flex: 1.3 1 210px; }
+  .filtros-reportes-form .filtro-materia { flex: 1.2 1 195px; }
+  .filtros-reportes-form .filtro-fecha { flex: 0.9 1 150px; }
+  .filtros-reportes-form .input-redondeado {
+    padding: 11px 14px;
+    font-size: 0.9rem;
+  }
+  .filtros-reportes-form .filtro-acciones {
+    flex: 1 0 140px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+  }
+  .filtros-reportes-form .filtro-acciones .btn-filtrar {
+    min-width: 120px;
+    padding: 11px 24px;
+    justify-content: center;
+  }
+</style>
 <div class="barra-filtros" style="background:var(--fondo-superficie); border:1px solid var(--borde); border-radius:var(--radio-md); padding:20px; margin-bottom:28px; box-shadow:var(--sombra-sm);">
-  <form method="get" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)) 120px; gap:14px; align-items:end;">
-    <div>
+  <form method="get" class="filtros-reportes-form">
+    <div class="filtro-campo filtro-productor">
       <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--texto-secundario); margin-bottom:4px;">PRODUCTOR</label>
       <select name="productor" class="input-redondeado" style="width:100%;">
         <option value="">-- Todos los productores --</option>
@@ -39,7 +70,7 @@
       </select>
     </div>
 
-    <div>
+    <div class="filtro-campo filtro-campania">
       <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--texto-secundario); margin-bottom:4px;">CAMPAÑA</label>
       <select name="campania" class="input-redondeado" style="width:100%;">
         <option value="">-- Todas las campañas --</option>
@@ -51,7 +82,7 @@
       </select>
     </div>
 
-    <div>
+    <div class="filtro-campo filtro-materia">
       <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--texto-secundario); margin-bottom:4px;">MATERIA PRIMA</label>
       <select name="materia" class="input-redondeado" style="width:100%;">
         <option value="">-- Todas las materias --</option>
@@ -63,18 +94,18 @@
       </select>
     </div>
 
-    <div>
+    <div class="filtro-campo filtro-fecha">
       <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--texto-secundario); margin-bottom:4px;">DESDE FECHA</label>
       <input type="date" name="fecha_desde" value="{{ filtro_fecha_desde }}" class="input-redondeado" style="width:100%;">
     </div>
 
-    <div>
+    <div class="filtro-campo filtro-fecha">
       <label style="display:block; font-size:0.82rem; font-weight:700; color:var(--texto-secundario); margin-bottom:4px;">HASTA FECHA</label>
       <input type="date" name="fecha_hasta" value="{{ filtro_fecha_hasta }}" class="input-redondeado" style="width:100%;">
     </div>
 
-    <div style="display:flex; gap:8px;">
-      <button type="submit" class="btn btn-principal" style="width:100%; justify-content:center;">
+    <div class="filtro-acciones">
+      <button type="submit" class="btn btn-principal btn-filtrar">
         Filtrar
       </button>
       {% if filtro_productor or filtro_campania or filtro_materia or filtro_fecha_desde or filtro_fecha_hasta %}

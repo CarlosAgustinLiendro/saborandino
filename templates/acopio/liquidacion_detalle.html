@@ -28,7 +28,7 @@
 <div class="comprobante-imprimible" style="max-width:840px; margin:0 auto; background:#fff; color:#1C2826; border:1px solid #D6D2C4; border-radius:12px; padding:40px; box-shadow:var(--sombra-md);">
   
   <!-- Encabezado -->
-  <div class="comprobante-encabezado" style="display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:20px; border-bottom:2px solid #3e6531; margin-bottom:24px;">
+  <div class="comprobante-encabezado" style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding-bottom:20px; border-bottom:2px solid #3e6531; margin-bottom:24px;">
     <div style="display:flex; align-items:center; gap:16px;">
       <img src="{% static 'img/logos/logo_sabores.png' %}" alt="Logo Sabor Andino" style="width:72px; height:72px; object-fit:contain;">
       <div>
@@ -37,8 +37,8 @@
         <p style="margin:0; font-size:0.82rem; color:#777;">Administración Central · Salta, Argentina</p>
       </div>
     </div>
-    <div style="text-align:right;">
-      <span class="pill-tag" style="background:#EBF5E9; color:#3e6531; font-weight:800; font-size:0.9rem; padding:6px 14px; border:1px solid #3e6531;">
+    <div style="text-align:right; flex-shrink:0;">
+      <span class="pill-tag" style="display:inline-block; white-space:nowrap; background:#EBF5E9; color:#3e6531; font-weight:800; font-size:0.9rem; padding:6px 14px; border:1px solid #3e6531;">
         COMPROBANTE DE LIQUIDACIÓN
       </span>
       <h3 style="font-size:1.45rem; font-family:monospace; font-weight:800; margin:10px 0 2px 0; color:#1C2826;">
