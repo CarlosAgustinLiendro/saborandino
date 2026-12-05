@@ -5,7 +5,7 @@
 
 {% block content %}
 <div class="auth-pantalla-wrapper">
-  <div class="auth-card" style="max-width:900px;">
+  <div class="auth-card" style="max-width:1100px; width:100%;">
     <!-- Cabecera Verde -->
     <div class="auth-header-verde">
       <img class="auth-logo-img" src="{% static 'img/logos/logo_sabores.png' %}" alt="Logo Sabor Andino">
@@ -13,8 +13,8 @@
       <p style="font-size:0.92rem; color:var(--verde-claro); margin:0;">Registro de Nuevo Operador</p>
     </div>
 
-    <div class="auth-cuerpo" style="padding:36px 32px;">
-      <div style="text-align:center; margin-bottom:20px;">
+    <div class="auth-cuerpo" style="padding:32px;">
+      <div style="text-align:center; margin-bottom:18px;">
         <h2 style="font-size:1.45rem; font-weight:800; color:var(--texto); margin-bottom:6px;">Crear una cuenta</h2>
         <p style="font-size:0.92rem; color:var(--texto-secundario); margin:0;">
           Completá tus datos personales. El administrador revisará y habilitará tu acceso al sistema.
@@ -22,7 +22,7 @@
       </div>
 
       {% if form.non_field_errors %}
-      <div class="aviso-toast error" style="margin-bottom:24px;">
+      <div class="aviso-toast error" style="margin-bottom:20px;">
         {{ form.non_field_errors }}
       </div>
       {% endif %}
@@ -60,7 +60,7 @@
           </div>
 
           <!-- Nombre de usuario -->
-          <div class="form-grupo span-2">
+          <div class="form-grupo">
             <label class="form-label" for="{{ form.username.id_for_label }}">
               Nombre de usuario <span style="color:var(--rojo);">*</span>
             </label>
@@ -70,14 +70,14 @@
               </span>
               {{ form.username }}
             </div>
-            <small style="color:#8C8E8C; font-size:0.8rem; margin-top:4px; display:block;">
+            <small style="color:#8C8E8C; font-size:0.78rem; margin-top:4px; display:block;">
               En minúsculas, sin espacios ni caracteres especiales.
             </small>
             {% if form.username.errors %}<div class="form-error">{{ form.username.errors }}</div>{% endif %}
           </div>
 
           <!-- Correo electrónico -->
-          <div class="form-grupo span-2">
+          <div class="form-grupo">
             <label class="form-label" for="{{ form.email.id_for_label }}">
               Correo electrónico <span style="color:var(--rojo);">*</span>
             </label>
@@ -110,8 +110,8 @@
                 <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
               </button>
             </div>
-            <small style="color:#8C8E8C; font-size:0.8rem; margin-top:4px; display:block;">
-              Debe contener al menos 10 caracteres.
+            <small style="color:#8C8E8C; font-size:0.78rem; margin-top:4px; display:block;">
+              Mínimo 10 caracteres.
             </small>
             {% if form.password1.errors %}<div class="form-error">{{ form.password1.errors }}</div>{% endif %}
           </div>
@@ -140,12 +140,12 @@
           </div>
         </div>
 
-        <button type="submit" class="btn btn-principal" style="width:100%; margin-top:20px; padding:13px; font-size:1.05rem; border-radius:var(--radio-pill);">
+        <button type="submit" class="btn btn-principal" style="width:100%; margin-top:16px; padding:13px; font-size:1.05rem; border-radius:var(--radio-pill);">
           Crear cuenta
         </button>
       </form>
 
-      <div class="auth-footer-links" style="margin-top:24px;">
+      <div class="auth-footer-links" style="margin-top:20px;">
         ¿Ya tenés una cuenta activa? <a href="{% url 'cuentas:login' %}" style="font-weight:700; color:var(--verde-principal);">Iniciá sesión aquí</a>
       </div>
     </div>

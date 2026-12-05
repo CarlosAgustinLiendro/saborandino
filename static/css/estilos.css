@@ -620,7 +620,6 @@ p {
   box-shadow: var(--sombra-md);
   display: flex;
   flex-direction: column;
-  /* padding-bottom: 90px;   ← BORRAR ESTA LÍNEA */
 }
 
 .hero-banner-content {
